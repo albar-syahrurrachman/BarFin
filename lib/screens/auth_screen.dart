@@ -1,0 +1,518 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:albarfin_ai/helpers/responsive_helper.dart';
+
+import 'forgot_password_screen.dart';
+
+class AuthScreen extends StatefulWidget {
+  const AuthScreen({super.key});
+
+  @override
+  State<AuthScreen> createState() => _AuthScreenState();
+}
+
+class _AuthScreenState extends State<AuthScreen> {
+  static const _blue = Color(0xFF3B82F6);
+  static const _indigo = Color(0xFF4F46E5);
+
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
+  bool _isRegistering = false;
+  bool _isPasswordVisible = false;
+  bool _isSubmitting = false;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
+  }
+
+  String? _validateEmail(String? value) {
+    final email = value?.trim() ?? '';
+    if (email.isEmpty) return 'Masukkan alamat email';
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
+      return 'Format email belum valid';
+    }
+    return null;
+  }
+
+  String? _validateName(String? value) {
+    if (_isRegistering && (value == null || value.trim().isEmpty)) {
+      return 'Masukkan nama lengkap';
+    }
+    return null;
+  }
+
+  String? _validatePassword(String? value) {
+    if (value == null || value.isEmpty) return 'Masukkan password';
+    if (_isRegistering && value.length < 6) {
+      return 'Password minimal 6 karakter';
+    }
+    return null;
+  }
+
+  Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    setState(() => _isSubmitting = true);
+
+    try {
+      final auth = Supabase.instance.client.auth;
+      final email = _emailController.text.trim();
+      final password = _passwordController.text;
+
+      if (_isRegistering) {
+        final response = await auth.signUp(
+          email: email,
+          password: password,
+          data: {'full_name': _nameController.text.trim()},
+        );
+        if (mounted && response.session == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content:
+                  Text('Pendaftaran berhasil. Periksa email untuk verifikasi.'),
+            ),
+          );
+        }
+      } else {
+        await auth.signInWithPassword(email: email, password: password);
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.toString())),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  Widget _brandLogo(BuildContext context, double size) {
+    return Container(
+      width: size,
+      height: size,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(size * 0.28),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF172554).withValues(alpha: 0.12),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(size * 0.22),
+        child: Image.asset(
+          'assets/images/app_icon.png',
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => Icon(
+            Icons.account_balance_wallet_rounded,
+            color: _blue,
+            size: size * 0.55,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _modeSwitch(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Row(
+        children: [
+          _modeOption(context, label: 'Masuk', isSelected: !_isRegistering),
+          _modeOption(context, label: 'Daftar', isSelected: _isRegistering),
+        ],
+      ),
+    );
+  }
+
+  Widget _modeOption(
+    BuildContext context, {
+    required String label,
+    required bool isSelected,
+  }) {
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: isSelected,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(26),
+          onTap: () {
+            if (_isRegistering != (label == 'Daftar')) {
+              setState(() => _isRegistering = label == 'Daftar');
+              _formKey.currentState?.reset();
+            }
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(
+              color: isSelected ? Colors.white : Colors.transparent,
+              borderRadius: BorderRadius.circular(26),
+              boxShadow: isSelected
+                  ? [
+                      BoxShadow(
+                        color: const Color(0xFF1E3A8A).withValues(alpha: 0.09),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ]
+                  : null,
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              label,
+              style: TextStyle(
+                color: isSelected ? _indigo : const Color(0xFF64748B),
+                fontSize: ResponsiveHelper.sp(context, 14),
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _formCard(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE8EDF5)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF1E3A8A).withValues(alpha: 0.12),
+            blurRadius: 28,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _modeSwitch(context),
+          const SizedBox(height: 20),
+          Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_isRegistering) ...[
+                  TextFormField(
+                    controller: _nameController,
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.next,
+                    autofillHints: const [AutofillHints.name],
+                    validator: _validateName,
+                    decoration: const InputDecoration(
+                      labelText: 'Nama lengkap',
+                      prefixIcon: Icon(Icons.person_outline),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+                TextFormField(
+                  controller: _emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.email],
+                  validator: _validateEmail,
+                  decoration: const InputDecoration(
+                    labelText: 'Email',
+                    prefixIcon: Icon(Icons.mail_outline),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: _passwordController,
+                  obscureText: !_isPasswordVisible,
+                  textInputAction: _isRegistering
+                      ? TextInputAction.next
+                      : TextInputAction.done,
+                  autofillHints: _isRegistering
+                      ? const [AutofillHints.newPassword]
+                      : const [AutofillHints.password],
+                  validator: _validatePassword,
+                  onFieldSubmitted: (_) {
+                    if (!_isRegistering) _submit();
+                  },
+                  decoration: InputDecoration(
+                    labelText: 'Password',
+                    prefixIcon: const Icon(Icons.lock_outline),
+                    suffixIcon: IconButton(
+                      tooltip: _isPasswordVisible
+                          ? 'Sembunyikan password'
+                          : 'Tampilkan password',
+                      onPressed: () => setState(() {
+                        _isPasswordVisible = !_isPasswordVisible;
+                      }),
+                      icon: Icon(
+                        _isPasswordVisible
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                      ),
+                    ),
+                  ),
+                ),
+                if (_isRegistering) ...[
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _confirmPasswordController,
+                    obscureText: !_isPasswordVisible,
+                    textInputAction: TextInputAction.done,
+                    validator: (value) {
+                      if (value != _passwordController.text) {
+                        return 'Konfirmasi password belum sama';
+                      }
+                      return null;
+                    },
+                    onFieldSubmitted: (_) => _submit(),
+                    decoration: const InputDecoration(
+                      labelText: 'Konfirmasi password',
+                      prefixIcon: Icon(Icons.verified_user_outlined),
+                    ),
+                  ),
+                ],
+                if (!_isRegistering) ...[
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (context) => const ForgotPasswordScreen(),
+                          ),
+                        );
+                      },
+                      child: const Text('Lupa Password?'),
+                    ),
+                  ),
+                ] else
+                  const SizedBox(height: 20),
+                const SizedBox(height: 6),
+                _PrimaryAuthButton(
+                  isLoading: _isSubmitting,
+                  label: _isRegistering ? 'Buat Akun' : 'Masuk',
+                  onPressed: _submit,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            '© 2026 BarFin • Created by Albar Syahrurrachman',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Colors.grey.shade600,
+              fontSize: ResponsiveHelper.sp(context, 11),
+              height: 1.4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final statusBarInset = ResponsiveHelper.statusBarHeight(context);
+    final cardMargin = ResponsiveHelper.cardHorizontalMargin(context);
+    final contentWidth = ResponsiveHelper.maxContentWidth(context);
+    final headerHeight = ResponsiveHelper.hp(context, 36) + statusBarInset;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF8FAFC),
+        body: SafeArea(
+          top: false,
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: Stack(
+                  children: [
+                    Container(
+                      width: ResponsiveHelper.screenWidth(context),
+                      height: headerHeight,
+                      padding: EdgeInsets.fromLTRB(
+                        ResponsiveHelper.wp(context, 5.9),
+                        ResponsiveHelper.hp(context, 3) + statusBarInset,
+                        ResponsiveHelper.wp(context, 5.9),
+                        ResponsiveHelper.hp(context, 4.5),
+                      ),
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [_blue, _indigo],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.vertical(
+                          bottom: Radius.circular(30),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              _brandLogo(
+                                context,
+                                ResponsiveHelper.wp(context, 12.8)
+                                    .clamp(44.0, 52.0)
+                                    .toDouble(),
+                              ),
+                              SizedBox(
+                                width: ResponsiveHelper.wp(context, 3.2),
+                              ),
+                              Text(
+                                'BarFin',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: ResponsiveHelper.sp(context, 22),
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                          SizedBox(
+                            height: ResponsiveHelper.hp(context, 2.75),
+                          ),
+                          Text(
+                            _isRegistering
+                                ? 'Bergabung dengan BarFin'
+                                : 'Selamat datang kembali!',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: ResponsiveHelper.sp(context, 21),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          SizedBox(
+                            height: ResponsiveHelper.hp(context, 0.75),
+                          ),
+                          Text(
+                            _isRegistering
+                                ? 'Mulai kelola keuanganmu dengan lebih bijak.'
+                                : 'Silakan masuk ke akunmu.',
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.88),
+                              fontSize: ResponsiveHelper.sp(context, 14),
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        cardMargin,
+                        ResponsiveHelper.hp(context, 23) + statusBarInset,
+                        cardMargin,
+                        ResponsiveHelper.hp(context, 3.5),
+                      ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: contentWidth),
+                          child: _formCard(context),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PrimaryAuthButton extends StatelessWidget {
+  const _PrimaryAuthButton({
+    required this.isLoading,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final bool isLoading;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [_AuthScreenState._blue, _AuthScreenState._indigo],
+        ),
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: _AuthScreenState._indigo.withValues(alpha: 0.22),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: isLoading ? null : onPressed,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (isLoading)
+                  const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                else
+                  const Icon(Icons.arrow_forward_rounded, color: Colors.white),
+                const SizedBox(width: 9),
+                Text(
+                  isLoading ? 'Memproses...' : label,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                    fontSize: ResponsiveHelper.sp(context, 14),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
