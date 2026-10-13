@@ -22,8 +22,8 @@ void main() {
     );
 
     expect(find.text('Test home'), findsOneWidget);
-    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).title,
-        'BarFin');
+    expect(
+        tester.widget<MaterialApp>(find.byType(MaterialApp)).title, 'BarFin');
   });
 
   testWidgets('manual transaction form shows its input fields',
@@ -44,10 +44,10 @@ void main() {
 
     expect(find.text('Lupa Password?'), findsOneWidget);
     await tester.tap(find.text('Daftar'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('Nama lengkap'), findsOneWidget);
-    expect(find.text('Konfirmasi password'), findsOneWidget);
+    expect(find.text('Ulangi Password'), findsOneWidget);
     expect(find.text('Buat Akun'), findsOneWidget);
   });
 

@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:albarfin_ai/constants/app_colors.dart';
+import 'package:albarfin_ai/helpers/auth_error_mapper.dart';
 import 'package:albarfin_ai/helpers/responsive_helper.dart';
 import 'package:albarfin_ai/widgets/cs_floating_button.dart';
 
 import 'forgot_password_screen.dart';
+import 'verify_email_screen.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -15,7 +17,7 @@ class AuthScreen extends StatefulWidget {
 }
 
 class _AuthScreenState extends State<AuthScreen> {
-  final _formKey = GlobalKey<FormState>();
+  GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -44,7 +46,7 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   String? _validateName(String? value) {
-    if (_isRegistering && (value == null || value.trim().isEmpty)) {
+    if (_isRegistering && (value == null || value.trim().length < 2)) {
       return 'Masukkan nama lengkap';
     }
     return null;
@@ -52,44 +54,70 @@ class _AuthScreenState extends State<AuthScreen> {
 
   String? _validatePassword(String? value) {
     if (value == null || value.isEmpty) return 'Masukkan password';
-    if (_isRegistering && value.length < 6) {
-      return 'Password minimal 6 karakter';
+    if (_isRegistering &&
+        (value.length < 8 ||
+            !RegExp(r'[A-Za-z]').hasMatch(value) ||
+            !RegExp(r'\d').hasMatch(value))) {
+      return 'Password minimal 8 karakter dan mengandung huruf dan angka.';
     }
     return null;
   }
 
   Future<void> _submit() async {
+    if (_isSubmitting) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final isRegistering = _isRegistering;
     setState(() => _isSubmitting = true);
 
     try {
       final auth = Supabase.instance.client.auth;
-      final email = _emailController.text.trim();
+      final email = _emailController.text.trim().toLowerCase();
       final password = _passwordController.text;
 
-      if (_isRegistering) {
+      if (isRegistering) {
         final response = await auth.signUp(
           email: email,
           password: password,
           data: {'full_name': _nameController.text.trim()},
-        );
-        if (mounted && response.session == null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content:
-                  Text('Pendaftaran berhasil. Periksa email untuk verifikasi.'),
+        ).timeout(const Duration(seconds: 20));
+        if (!mounted) return;
+
+        if (response.session == null) {
+          _passwordController.clear();
+          _confirmPasswordController.clear();
+
+          final identities = response.user?.identities;
+          if (identities != null && identities.isEmpty) {
+            _showAlreadyRegisteredMessage();
+            return;
+          }
+
+          final result = await Navigator.of(context).push<VerifyEmailResult>(
+            MaterialPageRoute<VerifyEmailResult>(
+              builder: (context) => VerifyEmailScreen(email: email),
             ),
           );
+          if (!mounted) return;
+          if (result == VerifyEmailResult.login) {
+            _switchToLoginMode();
+          }
         }
       } else {
         await auth.signInWithPassword(email: email, password: password);
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.toString())),
-        );
+        final message = AuthErrorMapper.messageFor(error);
+        if (isRegistering &&
+            message == 'Email ini sudah terdaftar. Silakan masuk.') {
+          _passwordController.clear();
+          _confirmPasswordController.clear();
+          _showAlreadyRegisteredMessage();
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(message)),
+          );
+        }
       }
     } finally {
       if (mounted) {
@@ -102,6 +130,32 @@ class _AuthScreenState extends State<AuthScreen> {
         });
       }
     }
+  }
+
+  void _showAlreadyRegisteredMessage() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('Email ini sudah terdaftar. Silakan masuk.'),
+        action: SnackBarAction(
+          label: 'Masuk',
+          onPressed: () {
+            if (!mounted) return;
+            _switchToLoginMode();
+          },
+        ),
+      ),
+    );
+  }
+
+  void _switchToLoginMode() {
+    _passwordController.clear();
+    _confirmPasswordController.clear();
+    setState(() {
+      _isRegistering = false;
+      _isPasswordVisible = false;
+      _obscureConfirmPassword = true;
+      _formKey = GlobalKey<FormState>();
+    });
   }
 
   Widget _brandLogo(BuildContext context, double size) {
@@ -209,11 +263,11 @@ class _AuthScreenState extends State<AuthScreen> {
       vertical: ResponsiveHelper.hp(context, 2),
     );
     final labelFontSize = ResponsiveHelper.sp(context, 13);
-    final formInputDecorationTheme = Theme.of(context).inputDecorationTheme
-        .copyWith(
-          labelStyle: TextStyle(fontSize: labelFontSize),
-          floatingLabelStyle: TextStyle(fontSize: labelFontSize),
-        );
+    final formInputDecorationTheme =
+        Theme.of(context).inputDecorationTheme.copyWith(
+              labelStyle: TextStyle(fontSize: labelFontSize),
+              floatingLabelStyle: TextStyle(fontSize: labelFontSize),
+            );
     final cardContentTopPadding =
         supportButtonSize * 0.5 + ResponsiveHelper.hp(context, 0.75);
 
@@ -255,126 +309,126 @@ class _AuthScreenState extends State<AuthScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                      if (_isRegistering) ...[
-                        TextFormField(
-                          controller: _nameController,
-                          scrollPadding: fieldScrollPadding,
-                          textCapitalization: TextCapitalization.words,
-                          textInputAction: TextInputAction.next,
-                          autofillHints: const [AutofillHints.name],
-                          validator: _validateName,
-                          decoration: const InputDecoration(
-                            labelText: 'Nama lengkap',
-                            prefixIcon: Icon(Icons.person_outline),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                      ],
-                      TextFormField(
-                        controller: _emailController,
-                        scrollPadding: fieldScrollPadding,
-                        keyboardType: TextInputType.emailAddress,
-                        textInputAction: TextInputAction.next,
-                        autofillHints: const [AutofillHints.email],
-                        validator: _validateEmail,
-                        decoration: const InputDecoration(
-                          labelText: 'Email',
-                          prefixIcon: Icon(Icons.mail_outline),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      TextFormField(
-                        controller: _passwordController,
-                        scrollPadding: fieldScrollPadding,
-                        obscureText: !_isPasswordVisible,
-                        textInputAction: _isRegistering
-                            ? TextInputAction.next
-                            : TextInputAction.done,
-                        autofillHints: _isRegistering
-                            ? const [AutofillHints.newPassword]
-                            : const [AutofillHints.password],
-                        validator: _validatePassword,
-                        onFieldSubmitted: (_) {
-                          if (!_isRegistering) _submit();
-                        },
-                        decoration: InputDecoration(
-                          labelText: 'Password',
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          suffixIcon: IconButton(
-                            tooltip: _isPasswordVisible
-                                ? 'Sembunyikan Password'
-                                : 'Tampilkan Password',
-                            onPressed: () => setState(() {
-                              _isPasswordVisible = !_isPasswordVisible;
-                            }),
-                            icon: Icon(
-                              _isPasswordVisible
-                                  ? Icons.visibility_off_outlined
-                                  : Icons.visibility_outlined,
+                        if (_isRegistering) ...[
+                          TextFormField(
+                            controller: _nameController,
+                            scrollPadding: fieldScrollPadding,
+                            textCapitalization: TextCapitalization.words,
+                            textInputAction: TextInputAction.next,
+                            autofillHints: const [AutofillHints.name],
+                            validator: _validateName,
+                            decoration: const InputDecoration(
+                              labelText: 'Nama lengkap',
+                              prefixIcon: Icon(Icons.person_outline),
                             ),
                           ),
+                          const SizedBox(height: 14),
+                        ],
+                        TextFormField(
+                          controller: _emailController,
+                          scrollPadding: fieldScrollPadding,
+                          keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
+                          autofillHints: const [AutofillHints.email],
+                          validator: _validateEmail,
+                          decoration: const InputDecoration(
+                            labelText: 'Email',
+                            prefixIcon: Icon(Icons.mail_outline),
+                          ),
                         ),
-                      ),
-                      if (_isRegistering) ...[
                         const SizedBox(height: 14),
                         TextFormField(
-                          controller: _confirmPasswordController,
+                          controller: _passwordController,
                           scrollPadding: fieldScrollPadding,
-                          obscureText: _obscureConfirmPassword,
-                          textInputAction: TextInputAction.done,
-                          validator: (value) {
-                            if (value != _passwordController.text) {
-                              return 'Konfirmasi Password belum sama';
-                            }
-
-                            return null;
+                          obscureText: !_isPasswordVisible,
+                          textInputAction: _isRegistering
+                              ? TextInputAction.next
+                              : TextInputAction.done,
+                          autofillHints: _isRegistering
+                              ? const [AutofillHints.newPassword]
+                              : const [AutofillHints.password],
+                          validator: _validatePassword,
+                          onFieldSubmitted: (_) {
+                            if (!_isRegistering) _submit();
                           },
-                          onFieldSubmitted: (_) => _submit(),
                           decoration: InputDecoration(
-                            labelText: 'Konfirmasi Password',
-                            prefixIcon:
-                                const Icon(Icons.verified_user_outlined),
+                            labelText: 'Password',
+                            prefixIcon: const Icon(Icons.lock_outline),
                             suffixIcon: IconButton(
-                              tooltip: _obscureConfirmPassword
-                                  ? 'Tampilkan Password'
-                                  : 'Sembunyikan Password',
+                              tooltip: _isPasswordVisible
+                                  ? 'Sembunyikan Password'
+                                  : 'Tampilkan Password',
                               onPressed: () => setState(() {
-                                _obscureConfirmPassword =
-                                    !_obscureConfirmPassword;
+                                _isPasswordVisible = !_isPasswordVisible;
                               }),
                               icon: Icon(
-                                _obscureConfirmPassword
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
+                                _isPasswordVisible
+                                    ? Icons.visibility_off_outlined
+                                    : Icons.visibility_outlined,
                               ),
                             ),
                           ),
                         ),
-                      ],
-                      if (!_isRegistering) ...[
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton(
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute<void>(
-                                  builder: (context) =>
-                                      const ForgotPasswordScreen(),
-                                ),
-                              );
+                        if (_isRegistering) ...[
+                          const SizedBox(height: 14),
+                          TextFormField(
+                            controller: _confirmPasswordController,
+                            scrollPadding: fieldScrollPadding,
+                            obscureText: _obscureConfirmPassword,
+                            textInputAction: TextInputAction.done,
+                            validator: (value) {
+                              if (value != _passwordController.text) {
+                                return 'Konfirmasi Password belum sama';
+                              }
+
+                              return null;
                             },
-                            child: const Text('Lupa Password?'),
+                            onFieldSubmitted: (_) => _submit(),
+                            decoration: InputDecoration(
+                              labelText: 'Ulangi Password',
+                              prefixIcon:
+                                  const Icon(Icons.verified_user_outlined),
+                              suffixIcon: IconButton(
+                                tooltip: _obscureConfirmPassword
+                                    ? 'Tampilkan Password'
+                                    : 'Sembunyikan Password',
+                                onPressed: () => setState(() {
+                                  _obscureConfirmPassword =
+                                      !_obscureConfirmPassword;
+                                }),
+                                icon: Icon(
+                                  _obscureConfirmPassword
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                ),
+                              ),
+                            ),
                           ),
+                        ],
+                        if (!_isRegistering) ...[
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute<void>(
+                                    builder: (context) =>
+                                        const ForgotPasswordScreen(),
+                                  ),
+                                );
+                              },
+                              child: const Text('Lupa Password?'),
+                            ),
+                          ),
+                        ] else
+                          const SizedBox(height: 20),
+                        const SizedBox(height: 6),
+                        _PrimaryAuthButton(
+                          isLoading: _isSubmitting,
+                          label: _isRegistering ? 'Buat Akun' : 'Masuk',
+                          onPressed: _submit,
                         ),
-                      ] else
-                        const SizedBox(height: 20),
-                      const SizedBox(height: 6),
-                      _PrimaryAuthButton(
-                        isLoading: _isSubmitting,
-                        label: _isRegistering ? 'Buat Akun' : 'Masuk',
-                        onPressed: _submit,
-                      ),
                       ],
                     ),
                   ),
