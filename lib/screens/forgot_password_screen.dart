@@ -49,6 +49,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Widget build(BuildContext context) {
     final cardMargin = ResponsiveHelper.cardHorizontalMargin(context);
     final contentWidth = ResponsiveHelper.maxContentWidth(context);
+    final fieldScrollPadding = EdgeInsets.symmetric(
+      vertical: ResponsiveHelper.hp(context, 2),
+    );
+    final verticalPadding = ResponsiveHelper.hp(context, 2.75);
     const overlayStyle = SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: Brightness.dark,
@@ -59,6 +63,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       value: overlayStyle,
       child: Scaffold(
         backgroundColor: const Color(0xFFF8FAFC),
+        resizeToAvoidBottomInset: true,
         appBar: AppBar(
           title: Text(
             'Lupa Password',
@@ -68,31 +73,40 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           systemOverlayStyle: overlayStyle,
         ),
         body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.symmetric(
-                horizontal: cardMargin,
-                vertical: ResponsiveHelper.hp(context, 2.75),
-              ),
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: EdgeInsets.symmetric(horizontal: cardMargin),
               child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: contentWidth),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _emailSent
-                        ? _successView(context)
-                        : _requestForm(context),
-                    SizedBox(height: ResponsiveHelper.hp(context, 3)),
-                    Text(
-                      '© 2026 BarFin • Created by Albar Syahrurrachman',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.grey.shade600,
-                        fontSize: ResponsiveHelper.sp(context, 11),
-                        height: 1.4,
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: verticalPadding),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: contentWidth),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _emailSent
+                              ? _successView(context)
+                              : _requestForm(
+                                  context,
+                                  fieldScrollPadding: fieldScrollPadding,
+                                ),
+                          SizedBox(height: ResponsiveHelper.hp(context, 3)),
+                          Text(
+                            '© 2026 BarFin • Created by Albar Syahrurrachman',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Colors.grey.shade600,
+                              fontSize: ResponsiveHelper.sp(context, 11),
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -102,7 +116,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     );
   }
 
-  Widget _requestForm(BuildContext context) {
+  Widget _requestForm(
+    BuildContext context, {
+    required EdgeInsets fieldScrollPadding,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -137,6 +154,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           key: _formKey,
           child: TextFormField(
             controller: _emailController,
+            scrollPadding: fieldScrollPadding,
             keyboardType: TextInputType.emailAddress,
             autofillHints: const [AutofillHints.email],
             validator: (value) {

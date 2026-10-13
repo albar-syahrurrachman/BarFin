@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:albarfin_ai/constants/app_colors.dart';
 import 'package:albarfin_ai/helpers/responsive_helper.dart';
+import 'package:albarfin_ai/widgets/cs_floating_button.dart';
 
 import 'forgot_password_screen.dart';
 
@@ -13,9 +15,6 @@ class AuthScreen extends StatefulWidget {
 }
 
 class _AuthScreenState extends State<AuthScreen> {
-  static const _blue = Color(0xFF3B82F6);
-  static const _indigo = Color(0xFF4F46E5);
-
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
@@ -23,6 +22,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final _confirmPasswordController = TextEditingController();
   bool _isRegistering = false;
   bool _isPasswordVisible = false;
+  bool _obscureConfirmPassword = true;
   bool _isSubmitting = false;
 
   @override
@@ -60,6 +60,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    final isRegistering = _isRegistering;
     setState(() => _isSubmitting = true);
 
     try {
@@ -91,7 +92,15 @@ class _AuthScreenState extends State<AuthScreen> {
         );
       }
     } finally {
-      if (mounted) setState(() => _isSubmitting = false);
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+          if (isRegistering) {
+            _isPasswordVisible = false;
+            _obscureConfirmPassword = true;
+          }
+        });
+      }
     }
   }
 
@@ -118,7 +127,7 @@ class _AuthScreenState extends State<AuthScreen> {
           fit: BoxFit.cover,
           errorBuilder: (context, error, stackTrace) => Icon(
             Icons.account_balance_wallet_rounded,
-            color: _blue,
+            color: AppColors.blue,
             size: size * 0.55,
           ),
         ),
@@ -155,7 +164,11 @@ class _AuthScreenState extends State<AuthScreen> {
           borderRadius: BorderRadius.circular(26),
           onTap: () {
             if (_isRegistering != (label == 'Daftar')) {
-              setState(() => _isRegistering = label == 'Daftar');
+              setState(() {
+                _isRegistering = label == 'Daftar';
+                _isPasswordVisible = false;
+                _obscureConfirmPassword = true;
+              });
               _formKey.currentState?.reset();
             }
           },
@@ -180,7 +193,7 @@ class _AuthScreenState extends State<AuthScreen> {
             child: Text(
               label,
               style: TextStyle(
-                color: isSelected ? _indigo : const Color(0xFF64748B),
+                color: isSelected ? AppColors.indigo : const Color(0xFF64748B),
                 fontSize: ResponsiveHelper.sp(context, 14),
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
               ),
@@ -191,145 +204,204 @@ class _AuthScreenState extends State<AuthScreen> {
     );
   }
 
-  Widget _formCard(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE8EDF5)),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF1E3A8A).withValues(alpha: 0.12),
-            blurRadius: 28,
-            offset: const Offset(0, 12),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _modeSwitch(context),
-          const SizedBox(height: 20),
-          Form(
-            key: _formKey,
+  Widget _formCard(BuildContext context, double supportButtonSize) {
+    final fieldScrollPadding = EdgeInsets.symmetric(
+      vertical: ResponsiveHelper.hp(context, 2),
+    );
+    final labelFontSize = ResponsiveHelper.sp(context, 13);
+    final formInputDecorationTheme = Theme.of(context).inputDecorationTheme
+        .copyWith(
+          labelStyle: TextStyle(fontSize: labelFontSize),
+          floatingLabelStyle: TextStyle(fontSize: labelFontSize),
+        );
+    final cardContentTopPadding =
+        supportButtonSize * 0.5 + ResponsiveHelper.hp(context, 0.75);
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(top: supportButtonSize * 0.5),
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFFE8EDF5)),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF1E3A8A).withValues(alpha: 0.12),
+                  blurRadius: 28,
+                  offset: const Offset(0, 12),
+                ),
+              ],
+            ),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              cardContentTopPadding,
+              20,
+              20,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (_isRegistering) ...[
-                  TextFormField(
-                    controller: _nameController,
-                    textCapitalization: TextCapitalization.words,
-                    textInputAction: TextInputAction.next,
-                    autofillHints: const [AutofillHints.name],
-                    validator: _validateName,
-                    decoration: const InputDecoration(
-                      labelText: 'Nama lengkap',
-                      prefixIcon: Icon(Icons.person_outline),
-                    ),
+                _modeSwitch(context),
+                const SizedBox(height: 20),
+                Theme(
+                  data: Theme.of(context).copyWith(
+                    inputDecorationTheme: formInputDecorationTheme,
                   ),
-                  const SizedBox(height: 14),
-                ],
-                TextFormField(
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                  autofillHints: const [AutofillHints.email],
-                  validator: _validateEmail,
-                  decoration: const InputDecoration(
-                    labelText: 'Email',
-                    prefixIcon: Icon(Icons.mail_outline),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: _passwordController,
-                  obscureText: !_isPasswordVisible,
-                  textInputAction: _isRegistering
-                      ? TextInputAction.next
-                      : TextInputAction.done,
-                  autofillHints: _isRegistering
-                      ? const [AutofillHints.newPassword]
-                      : const [AutofillHints.password],
-                  validator: _validatePassword,
-                  onFieldSubmitted: (_) {
-                    if (!_isRegistering) _submit();
-                  },
-                  decoration: InputDecoration(
-                    labelText: 'Password',
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    suffixIcon: IconButton(
-                      tooltip: _isPasswordVisible
-                          ? 'Sembunyikan password'
-                          : 'Tampilkan password',
-                      onPressed: () => setState(() {
-                        _isPasswordVisible = !_isPasswordVisible;
-                      }),
-                      icon: Icon(
-                        _isPasswordVisible
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
-                      ),
-                    ),
-                  ),
-                ),
-                if (_isRegistering) ...[
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: _confirmPasswordController,
-                    obscureText: !_isPasswordVisible,
-                    textInputAction: TextInputAction.done,
-                    validator: (value) {
-                      if (value != _passwordController.text) {
-                        return 'Konfirmasi password belum sama';
-                      }
-                      return null;
-                    },
-                    onFieldSubmitted: (_) => _submit(),
-                    decoration: const InputDecoration(
-                      labelText: 'Konfirmasi password',
-                      prefixIcon: Icon(Icons.verified_user_outlined),
-                    ),
-                  ),
-                ],
-                if (!_isRegistering) ...[
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (context) => const ForgotPasswordScreen(),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                      if (_isRegistering) ...[
+                        TextFormField(
+                          controller: _nameController,
+                          scrollPadding: fieldScrollPadding,
+                          textCapitalization: TextCapitalization.words,
+                          textInputAction: TextInputAction.next,
+                          autofillHints: const [AutofillHints.name],
+                          validator: _validateName,
+                          decoration: const InputDecoration(
+                            labelText: 'Nama lengkap',
+                            prefixIcon: Icon(Icons.person_outline),
                           ),
-                        );
-                      },
-                      child: const Text('Lupa Password?'),
+                        ),
+                        const SizedBox(height: 14),
+                      ],
+                      TextFormField(
+                        controller: _emailController,
+                        scrollPadding: fieldScrollPadding,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
+                        autofillHints: const [AutofillHints.email],
+                        validator: _validateEmail,
+                        decoration: const InputDecoration(
+                          labelText: 'Email',
+                          prefixIcon: Icon(Icons.mail_outline),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      TextFormField(
+                        controller: _passwordController,
+                        scrollPadding: fieldScrollPadding,
+                        obscureText: !_isPasswordVisible,
+                        textInputAction: _isRegistering
+                            ? TextInputAction.next
+                            : TextInputAction.done,
+                        autofillHints: _isRegistering
+                            ? const [AutofillHints.newPassword]
+                            : const [AutofillHints.password],
+                        validator: _validatePassword,
+                        onFieldSubmitted: (_) {
+                          if (!_isRegistering) _submit();
+                        },
+                        decoration: InputDecoration(
+                          labelText: 'Password',
+                          prefixIcon: const Icon(Icons.lock_outline),
+                          suffixIcon: IconButton(
+                            tooltip: _isPasswordVisible
+                                ? 'Sembunyikan Password'
+                                : 'Tampilkan Password',
+                            onPressed: () => setState(() {
+                              _isPasswordVisible = !_isPasswordVisible;
+                            }),
+                            icon: Icon(
+                              _isPasswordVisible
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (_isRegistering) ...[
+                        const SizedBox(height: 14),
+                        TextFormField(
+                          controller: _confirmPasswordController,
+                          scrollPadding: fieldScrollPadding,
+                          obscureText: _obscureConfirmPassword,
+                          textInputAction: TextInputAction.done,
+                          validator: (value) {
+                            if (value != _passwordController.text) {
+                              return 'Konfirmasi Password belum sama';
+                            }
+
+                            return null;
+                          },
+                          onFieldSubmitted: (_) => _submit(),
+                          decoration: InputDecoration(
+                            labelText: 'Konfirmasi Password',
+                            prefixIcon:
+                                const Icon(Icons.verified_user_outlined),
+                            suffixIcon: IconButton(
+                              tooltip: _obscureConfirmPassword
+                                  ? 'Tampilkan Password'
+                                  : 'Sembunyikan Password',
+                              onPressed: () => setState(() {
+                                _obscureConfirmPassword =
+                                    !_obscureConfirmPassword;
+                              }),
+                              icon: Icon(
+                                _obscureConfirmPassword
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (!_isRegistering) ...[
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute<void>(
+                                  builder: (context) =>
+                                      const ForgotPasswordScreen(),
+                                ),
+                              );
+                            },
+                            child: const Text('Lupa Password?'),
+                          ),
+                        ),
+                      ] else
+                        const SizedBox(height: 20),
+                      const SizedBox(height: 6),
+                      _PrimaryAuthButton(
+                        isLoading: _isSubmitting,
+                        label: _isRegistering ? 'Buat Akun' : 'Masuk',
+                        onPressed: _submit,
+                      ),
+                      ],
                     ),
                   ),
-                ] else
-                  const SizedBox(height: 20),
-                const SizedBox(height: 6),
-                _PrimaryAuthButton(
-                  isLoading: _isSubmitting,
-                  label: _isRegistering ? 'Buat Akun' : 'Masuk',
-                  onPressed: _submit,
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  '© 2026 BarFin • Created by Albar Syahrurrachman',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.grey.shade600,
+                    fontSize: ResponsiveHelper.sp(context, 11),
+                    height: 1.4,
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 18),
-          Text(
-            '© 2026 BarFin • Created by Albar Syahrurrachman',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.grey.shade600,
-              fontSize: ResponsiveHelper.sp(context, 11),
-              height: 1.4,
-            ),
+        ),
+        Positioned(
+          top: 0,
+          right: 0,
+          child: SizedBox.square(
+            dimension: supportButtonSize,
+            child: const CsFloatingButton(),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -338,6 +410,8 @@ class _AuthScreenState extends State<AuthScreen> {
     final statusBarInset = ResponsiveHelper.statusBarHeight(context);
     final cardMargin = ResponsiveHelper.cardHorizontalMargin(context);
     final contentWidth = ResponsiveHelper.maxContentWidth(context);
+    final supportButtonSize =
+        ResponsiveHelper.wp(context, 14).clamp(48.0, 60.0).toDouble();
     final headerHeight = ResponsiveHelper.hp(context, 36) + statusBarInset;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
@@ -347,10 +421,12 @@ class _AuthScreenState extends State<AuthScreen> {
       ),
       child: Scaffold(
         backgroundColor: const Color(0xFFF8FAFC),
+        resizeToAvoidBottomInset: true,
         body: SafeArea(
           top: false,
           child: LayoutBuilder(
             builder: (context, constraints) => SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: constraints.maxHeight),
                 child: Stack(
@@ -366,7 +442,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                       decoration: const BoxDecoration(
                         gradient: LinearGradient(
-                          colors: [_blue, _indigo],
+                          colors: [AppColors.blue, AppColors.indigo],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
@@ -430,14 +506,16 @@ class _AuthScreenState extends State<AuthScreen> {
                     Padding(
                       padding: EdgeInsets.fromLTRB(
                         cardMargin,
-                        ResponsiveHelper.hp(context, 23) + statusBarInset,
+                        ResponsiveHelper.hp(context, 23) +
+                            statusBarInset -
+                            supportButtonSize * 0.5,
                         cardMargin,
                         ResponsiveHelper.hp(context, 3.5),
                       ),
                       child: Center(
                         child: ConstrainedBox(
                           constraints: BoxConstraints(maxWidth: contentWidth),
-                          child: _formCard(context),
+                          child: _formCard(context, supportButtonSize),
                         ),
                       ),
                     ),
@@ -468,12 +546,12 @@ class _PrimaryAuthButton extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [_AuthScreenState._blue, _AuthScreenState._indigo],
+          colors: [AppColors.blue, AppColors.indigo],
         ),
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: _AuthScreenState._indigo.withValues(alpha: 0.22),
+            color: AppColors.indigo.withValues(alpha: 0.22),
             blurRadius: 14,
             offset: const Offset(0, 6),
           ),
