@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:albarfin_ai/helpers/auth_error_mapper.dart';
 import 'package:albarfin_ai/helpers/responsive_helper.dart';
 
 import '../services/excel_service.dart';
@@ -30,6 +31,7 @@ class _HomeScreenState extends State<HomeScreen> {
   );
   List<Map<String, dynamic>> _transactions = [];
   bool _isLoading = true;
+  bool _isSigningOut = false;
   int _selectedTab = 0;
 
   @override
@@ -86,14 +88,85 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _signOut() async {
+    if (_isSigningOut) return;
+
+    final shouldSignOut = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(
+            ResponsiveHelper.sp(dialogContext, 18),
+          ),
+        ),
+        title: Text(
+          'Keluar dari akun?',
+          style: TextStyle(
+            color: const Color(0xFF202A3B),
+            fontSize: ResponsiveHelper.sp(dialogContext, 18),
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        content: Text(
+          'Kamu perlu masuk lagi untuk mengakses BarFin.',
+          style: TextStyle(
+            color: const Color(0xFF788397),
+            fontSize: ResponsiveHelper.sp(dialogContext, 14),
+            height: 1.5,
+          ),
+        ),
+        actionsPadding: EdgeInsets.fromLTRB(
+          ResponsiveHelper.wp(dialogContext, 4),
+          0,
+          ResponsiveHelper.wp(dialogContext, 4),
+          ResponsiveHelper.hp(dialogContext, 1.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(
+              'Batal',
+              style:
+                  TextStyle(fontSize: ResponsiveHelper.sp(dialogContext, 14)),
+            ),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: _royalBlue,
+              padding: EdgeInsets.symmetric(
+                horizontal: ResponsiveHelper.wp(dialogContext, 4),
+                vertical: ResponsiveHelper.hp(dialogContext, 1.2),
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(
+                  ResponsiveHelper.sp(dialogContext, 10),
+                ),
+              ),
+            ),
+            child: Text(
+              'Keluar',
+              style:
+                  TextStyle(fontSize: ResponsiveHelper.sp(dialogContext, 14)),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted || shouldSignOut != true) return;
+    setState(() => _isSigningOut = true);
+
     try {
-      await _supabase.auth.signOut();
+      await _supabase.auth.signOut(scope: SignOutScope.local);
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.toString())),
+          SnackBar(content: Text(AuthErrorMapper.messageFor(error))),
         );
       }
+    } finally {
+      if (mounted) setState(() => _isSigningOut = false);
     }
   }
 
@@ -737,11 +810,18 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               SizedBox(height: ResponsiveHelper.hp(context, 3)),
               OutlinedButton.icon(
-                onPressed: _signOut,
-                icon: Icon(Icons.logout_rounded,
-                    size: ResponsiveHelper.sp(context, 18)),
+                onPressed: _isSigningOut ? null : _signOut,
+                icon: _isSigningOut
+                    ? SizedBox.square(
+                        dimension: ResponsiveHelper.sp(context, 18),
+                        child: CircularProgressIndicator(
+                          strokeWidth: ResponsiveHelper.sp(context, 2),
+                        ),
+                      )
+                    : Icon(Icons.logout_rounded,
+                        size: ResponsiveHelper.sp(context, 18)),
                 label: Text(
-                  'Logout',
+                  _isSigningOut ? 'Keluar...' : 'Logout',
                   style: TextStyle(fontSize: ResponsiveHelper.sp(context, 14)),
                 ),
                 style: OutlinedButton.styleFrom(

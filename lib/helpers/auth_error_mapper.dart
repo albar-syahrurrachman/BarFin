@@ -7,6 +7,28 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class AuthErrorMapper {
   const AuthErrorMapper._();
 
+  static bool isEmailNotConfirmed(Object error) {
+    if (error is! AuthException) return false;
+    final details = _detailsFor(error);
+    return _matches(details, [
+      'email_not_confirmed',
+      'email not confirmed',
+      'email is not confirmed',
+    ]);
+  }
+
+  static bool isEmailAlreadyRegistered(Object error) {
+    if (error is! AuthException) return false;
+    final details = _detailsFor(error);
+    return _matches(details, [
+      'user_already_exists',
+      'email_exists',
+      'already registered',
+      'already been registered',
+      'user already registered',
+    ]);
+  }
+
   static String messageFor(Object error) {
     if (error is AuthRetryableFetchException ||
         error is SocketException ||
@@ -19,9 +41,7 @@ class AuthErrorMapper {
       return 'Terjadi kesalahan. Silakan coba lagi.';
     }
 
-    final code = error.code?.toLowerCase() ?? '';
-    final message = error.message.toLowerCase();
-    final details = '$code $message';
+    final details = _detailsFor(error);
 
     if (_matches(details, [
       'user_already_exists',
@@ -81,6 +101,12 @@ class AuthErrorMapper {
     }
 
     return 'Terjadi kesalahan. Silakan coba lagi.';
+  }
+
+  static String _detailsFor(AuthException error) {
+    final code = error.code?.toLowerCase() ?? '';
+    final message = error.message.toLowerCase();
+    return '$code $message';
   }
 
   static bool _matches(String value, List<String> terms) {
