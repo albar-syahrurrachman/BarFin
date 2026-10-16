@@ -1,0 +1,172 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'package:albarfin_ai/helpers/data_error_mapper.dart';
+import 'package:albarfin_ai/helpers/rupiah_input_formatter.dart';
+import 'package:albarfin_ai/helpers/transaction_category_filter.dart';
+
+void main() {
+  group('RupiahInputFormatter', () {
+    const formatter = RupiahInputFormatter();
+
+    test('formats thousands separators and keeps the caret near the digits',
+        () {
+      final result = formatter.formatEditUpdate(
+        const TextEditingValue(),
+        const TextEditingValue(
+          text: '50000',
+          selection: TextSelection.collapsed(offset: 5),
+        ),
+      );
+
+      expect(result.text, '50.000');
+      expect(result.selection, const TextSelection.collapsed(offset: 6));
+    });
+
+    test('preserves the caret position when typing before a separator', () {
+      final result = formatter.formatEditUpdate(
+        const TextEditingValue(),
+        const TextEditingValue(
+          text: '50000',
+          selection: TextSelection.collapsed(offset: 2),
+        ),
+      );
+
+      expect(result.text, '50.000');
+      expect(result.selection, const TextSelection.collapsed(offset: 2));
+    });
+
+    test('formats long input without discarding digits', () {
+      final result = formatter.formatEditUpdate(
+        const TextEditingValue(),
+        const TextEditingValue(
+          text: '1234567890123',
+          selection: TextSelection.collapsed(offset: 13),
+        ),
+      );
+
+      expect(result.text, '1.234.567.890.123');
+      expect(RupiahInputFormatter.parse(result.text), 1234567890123);
+    });
+
+    test('parses a formatted rupiah amount as an integer', () {
+      expect(RupiahInputFormatter.parse('50.000'), 50000);
+      expect(RupiahInputFormatter.parse('0000000000001'), 1);
+      expect(RupiahInputFormatter.parse(''), isNull);
+      expect(RupiahInputFormatter.parse('50,000'), isNull);
+    });
+  });
+
+  group('DataErrorMapper', () {
+    test('maps row-level security and constraint errors', () {
+      expect(
+        DataErrorMapper.messageFor(
+          const PostgrestException(message: 'permission denied', code: '42501'),
+        ),
+        'Kamu tidak memiliki izin untuk melakukan ini.',
+      );
+      expect(
+        DataErrorMapper.messageFor(
+          const PostgrestException(
+            message: 'foreign key violation',
+            code: '23503',
+          ),
+        ),
+        'Kategori tidak valid. Muat ulang lalu coba lagi.',
+      );
+      expect(
+        DataErrorMapper.messageFor(
+          const PostgrestException(
+            message: 'invalid input',
+            code: '22P02',
+          ),
+        ),
+        'Data tidak valid. Periksa nominal dan isian lainnya.',
+      );
+      expect(
+        DataErrorMapper.messageFor(
+          const PostgrestException(
+            message: 'null value',
+            code: '23502',
+          ),
+        ),
+        'Data tidak valid. Periksa nominal dan isian lainnya.',
+      );
+      expect(
+        DataErrorMapper.messageFor(
+          const PostgrestException(
+            message: 'numeric field overflow',
+            code: '22003',
+          ),
+        ),
+        'Data tidak valid. Periksa nominal dan isian lainnya.',
+      );
+      expect(
+        DataErrorMapper.messageFor(
+          const PostgrestException(
+            message: 'new row violates row-level security policy',
+          ),
+        ),
+        'Kamu tidak memiliki izin untuk melakukan ini.',
+      );
+    });
+
+    test('maps network timeouts to a friendly message', () {
+      expect(
+        DataErrorMapper.messageFor(TimeoutException('technical detail')),
+        'Tidak ada koneksi internet. Periksa jaringanmu dan coba lagi.',
+      );
+      expect(
+        DataErrorMapper.messageFor(const SocketException('offline')),
+        'Tidak ada koneksi internet. Periksa jaringanmu dan coba lagi.',
+      );
+    });
+
+    test('delegates authentication errors to AuthErrorMapper', () {
+      expect(
+        DataErrorMapper.messageFor(
+          const AuthException(
+            'Password should be at least 8 characters.',
+            code: 'weak_password',
+          ),
+        ),
+        'Password terlalu lemah. Gunakan password yang lebih kuat.',
+      );
+    });
+
+    test('maps unknown errors to a generic message', () {
+      expect(
+        DataErrorMapper.messageFor(StateError('technical detail')),
+        'Terjadi kesalahan. Silakan coba lagi.',
+      );
+    });
+  });
+
+  group('filterCategoriesByType', () {
+    final categories = [
+      {'id': 'expense-id', 'name': 'Makan', 'type': 'expense'},
+      {'id': 'income-id', 'name': 'Gaji', 'type': 'income'},
+      {'id': 'other-id', 'name': 'Hadiah', 'type': 'income'},
+    ];
+
+    test('returns only categories matching the selected transaction type', () {
+      expect(
+        filterCategoriesByType(categories, 'expense').map((row) => row['id']),
+        ['expense-id'],
+      );
+      expect(
+        filterCategoriesByType(categories, 'income').map((row) => row['id']),
+        ['income-id', 'other-id'],
+      );
+    });
+
+    test('returns an empty result when the selected type has no categories',
+        () {
+      expect(filterCategoriesByType(categories, 'transfer'), isEmpty);
+    });
+  });
+}

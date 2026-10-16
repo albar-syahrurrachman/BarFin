@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:albarfin_ai/helpers/auth_error_mapper.dart';
+import 'package:albarfin_ai/helpers/data_error_mapper.dart';
 import 'package:albarfin_ai/helpers/responsive_helper.dart';
 
 import '../services/excel_service.dart';
@@ -31,6 +32,7 @@ class _HomeScreenState extends State<HomeScreen> {
   );
   List<Map<String, dynamic>> _transactions = [];
   bool _isLoading = true;
+  String? _loadError;
   bool _isSigningOut = false;
   int _selectedTab = 0;
 
@@ -41,20 +43,40 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _fetchTransactions() async {
-    if (mounted) setState(() => _isLoading = true);
+    if (mounted) {
+      setState(() {
+        _isLoading = _transactions.isEmpty;
+        _loadError = null;
+      });
+    }
     try {
+      final userId = _supabase.auth.currentUser?.id;
+      if (userId == null) {
+        throw StateError('No authenticated user is available.');
+      }
       final response = await _supabase
           .from('transactions')
           .select('*, categories(name)')
-          .order('created_at', ascending: false);
+          .eq('user_id', userId)
+          .order('transaction_date', ascending: false)
+          .order('created_at', ascending: false)
+          .timeout(const Duration(seconds: 20));
 
       if (!mounted) return;
-      setState(() => _transactions = List<Map<String, dynamic>>.from(response));
+      setState(() {
+        _transactions = List<Map<String, dynamic>>.from(response);
+        _loadError = null;
+      });
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.toString())),
-        );
+        final message = DataErrorMapper.messageFor(error);
+        if (_transactions.isEmpty) {
+          setState(() => _loadError = message);
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(message)),
+          );
+        }
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -63,11 +85,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _exportData() async {
     if (_transactions.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Tidak ada data transaksi untuk diexport'),
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Tidak ada data transaksi untuk diexport'),
+          ),
+        );
+      }
       return;
     }
 
@@ -81,7 +105,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.toString())),
+          SnackBar(content: Text(DataErrorMapper.messageFor(error))),
         );
       }
     }
@@ -170,10 +194,32 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  double _amountOf(Map<String, dynamic> transaction) {
+  int? _amountOf(Map<String, dynamic> transaction) {
     final amount = transaction['amount'];
-    if (amount is num) return amount.toDouble();
-    return double.tryParse(amount?.toString() ?? '') ?? 0;
+    if (amount is int) return amount;
+    if (amount is num && amount.isFinite && amount % 1 == 0) {
+      return amount.toInt();
+    }
+    if (amount is String) {
+      final parsedInt = int.tryParse(amount);
+      if (parsedInt != null) return parsedInt;
+      final parsedNum = num.tryParse(amount);
+      if (parsedNum != null && parsedNum.isFinite && parsedNum % 1 == 0) {
+        return parsedNum.toInt();
+      }
+    }
+    debugPrint('Skipping transaction with invalid amount: $amount');
+    return null;
+  }
+
+  int _totalForType(String type) {
+    var total = 0;
+    for (final transaction in _transactions) {
+      if (transaction['type'] != type) continue;
+      final amount = _amountOf(transaction);
+      if (amount != null) total += amount;
+    }
+    return total;
   }
 
   String _formatDate(dynamic value) {
@@ -206,7 +252,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _summaryMetric(
     BuildContext context,
     String label,
-    double amount,
+    num amount,
     Color color,
   ) {
     return Column(
@@ -235,14 +281,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _summaryHeader(BuildContext context) {
-    final income = _transactions
-        .where((transaction) => transaction['type'] == 'income')
-        .fold<double>(
-            0, (total, transaction) => total + _amountOf(transaction));
-    final expenses = _transactions
-        .where((transaction) => transaction['type'] == 'expense')
-        .fold<double>(
-            0, (total, transaction) => total + _amountOf(transaction));
+    final income = _totalForType('income');
+    final expenses = _totalForType('expense');
 
     return Container(
       width: double.infinity,
@@ -392,6 +432,7 @@ class _HomeScreenState extends State<HomeScreen> {
     Map<String, dynamic> transaction,
   ) {
     final isExpense = transaction['type'] == 'expense';
+    final amount = _amountOf(transaction);
     final category =
         transaction['categories']?['name']?.toString() ?? 'Lainnya';
     final categoryColor = _categoryColor(category);
@@ -466,7 +507,9 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             SizedBox(width: ResponsiveHelper.wp(context, 2.1)),
             Text(
-              '${isExpense ? '−' : '+'}${_currencyFormat.format(_amountOf(transaction))}',
+              amount == null
+                  ? 'Nominal tidak valid'
+                  : '${isExpense ? '−' : '+'}${_currencyFormat.format(amount)}',
               maxLines: 1,
               style: TextStyle(
                 color: isExpense ? _expenseColor : _incomeColor,
@@ -538,87 +581,129 @@ class _HomeScreenState extends State<HomeScreen> {
         constraints: BoxConstraints(
           maxWidth: ResponsiveHelper.maxContentWidth(context),
         ),
-        child: CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(child: _summaryHeader(context)),
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                ResponsiveHelper.wp(context, 4.8),
-                ResponsiveHelper.hp(context, 2.75),
-                ResponsiveHelper.wp(context, 4.8),
-                ResponsiveHelper.hp(context, 1.25),
-              ),
-              sliver: SliverToBoxAdapter(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Transaksi',
-                        style: TextStyle(
-                          color: const Color(0xFF202A3B),
-                          fontSize: ResponsiveHelper.sp(context, 18),
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '${_transactions.length} catatan',
-                      style: TextStyle(
-                        color: const Color(0xFF788397),
-                        fontSize: ResponsiveHelper.sp(context, 12),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (_isLoading)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: Column(
-                  children: [
-                    const Expanded(
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-                    _copyrightFooter(context),
-                  ],
-                ),
-              )
-            else if (_transactions.isEmpty)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: Column(
-                  children: [
-                    Expanded(child: Center(child: _emptyState(context))),
-                    _copyrightFooter(context),
-                  ],
-                ),
-              )
-            else ...[
+        child: RefreshIndicator(
+          onRefresh: _fetchTransactions,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(child: _summaryHeader(context)),
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(
                   ResponsiveHelper.wp(context, 4.8),
-                  ResponsiveHelper.hp(context, 0.25),
+                  ResponsiveHelper.hp(context, 2.75),
                   ResponsiveHelper.wp(context, 4.8),
-                  ResponsiveHelper.hp(context, 13),
+                  ResponsiveHelper.hp(context, 1.25),
                 ),
-                sliver: SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) =>
-                        _transactionItem(context, _transactions[index]),
-                    childCount: _transactions.length,
+                sliver: SliverToBoxAdapter(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Transaksi',
+                          style: TextStyle(
+                            color: const Color(0xFF202A3B),
+                            fontSize: ResponsiveHelper.sp(context, 18),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${_transactions.length} catatan',
+                        style: TextStyle(
+                          color: const Color(0xFF788397),
+                          fontSize: ResponsiveHelper.sp(context, 12),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: Align(
-                  alignment: Alignment.bottomCenter,
-                  child: _copyrightFooter(context),
+              if (_isLoading)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Column(
+                    children: [
+                      const Expanded(
+                        child: Center(child: CircularProgressIndicator()),
+                      ),
+                      _copyrightFooter(context),
+                    ],
+                  ),
+                )
+              else if (_transactions.isEmpty && _loadError != null)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: Center(
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: ResponsiveHelper.wp(context, 6),
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  _loadError!,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: const Color(0xFF4B5565),
+                                    fontSize: ResponsiveHelper.sp(context, 14),
+                                  ),
+                                ),
+                                SizedBox(
+                                  height: ResponsiveHelper.hp(context, 1.5),
+                                ),
+                                FilledButton(
+                                  onPressed: _fetchTransactions,
+                                  child: const Text('Coba lagi'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      _copyrightFooter(context),
+                    ],
+                  ),
+                )
+              else if (_transactions.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Column(
+                    children: [
+                      Expanded(child: Center(child: _emptyState(context))),
+                      _copyrightFooter(context),
+                    ],
+                  ),
+                )
+              else ...[
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    ResponsiveHelper.wp(context, 4.8),
+                    ResponsiveHelper.hp(context, 0.25),
+                    ResponsiveHelper.wp(context, 4.8),
+                    ResponsiveHelper.hp(context, 13),
+                  ),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) =>
+                          _transactionItem(context, _transactions[index]),
+                      childCount: _transactions.length,
+                    ),
+                  ),
                 ),
-              ),
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: _copyrightFooter(context),
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

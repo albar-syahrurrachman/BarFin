@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../helpers/data_error_mapper.dart';
+import '../helpers/responsive_helper.dart';
+import '../helpers/rupiah_input_formatter.dart';
+import '../helpers/transaction_category_filter.dart';
 
 class AddTransactionScreen extends StatefulWidget {
   const AddTransactionScreen({super.key});
@@ -15,28 +19,53 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   static const _expenseColor = Color(0xFFEF4444);
   static const _incomeColor = Color(0xFF10B981);
 
-  static const _categories = [
-    'Makanan & Minuman',
-    'Transportasi',
-    'Belanja',
-    'Tagihan',
-    'Hiburan',
-    'Lainnya',
-  ];
-
   final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
   final _descriptionController = TextEditingController();
-  String _selectedCategory = _categories.first;
+  List<Map<String, dynamic>> _categories = [];
+  String? _selectedCategoryId;
   String _type = 'expense';
   DateTime _transactionDate = DateUtils.dateOnly(DateTime.now());
   bool _isSaving = false;
+  bool _isLoadingCategories = true;
+  String? _categoryLoadError;
 
   @override
   void dispose() {
     _amountController.dispose();
     _descriptionController.dispose();
     super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCategories();
+  }
+
+  Future<void> _loadCategories() async {
+    setState(() {
+      _isLoadingCategories = true;
+      _categoryLoadError = null;
+      _selectedCategoryId = null;
+    });
+    try {
+      final response = await Supabase.instance.client
+          .from('categories')
+          .select('id, name, type, icon')
+          .order('name');
+      if (!mounted) return;
+      setState(() {
+        _categories = List<Map<String, dynamic>>.from(response);
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _categoryLoadError = DataErrorMapper.messageFor(error);
+      });
+    } finally {
+      if (mounted) setState(() => _isLoadingCategories = false);
+    }
   }
 
   Future<void> _selectDate() async {
@@ -53,41 +82,61 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   }
 
   String? _validateAmount(String? value) {
-    final amount = double.tryParse(value?.trim().replaceAll(',', '.') ?? '');
-    if (amount == null || amount <= 0) {
-      return 'Masukkan nominal lebih besar dari 0';
+    if (value == null || value.trim().isEmpty) {
+      return 'Nominal wajib diisi.';
+    }
+    final digits = value.replaceAll('.', '');
+    final significantDigits = digits.replaceFirst(RegExp(r'^0+(?=\d)'), '');
+    if (significantDigits.length > RupiahInputFormatter.maxDigits) {
+      return 'Nominal maksimal Rp 999.999.999.999.';
+    }
+    final amount = RupiahInputFormatter.parse(value);
+    if (amount == null || amount < 1) return 'Nominal minimal Rp 1.';
+    if (amount > 999999999999) {
+      return 'Nominal maksimal Rp 999.999.999.999.';
     }
     return null;
   }
 
   Future<void> _saveTransaction() async {
+    if (_isSaving) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    final supabase = Supabase.instance.client;
+    final user = supabase.auth.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Sesi berakhir. Silakan masuk lagi.')),
+      );
+      return;
+    }
+    final amount = RupiahInputFormatter.parse(_amountController.text);
+    final categoryId = _selectedCategoryId;
+    final type = _type;
+    final note = _descriptionController.text.trim();
+    final transactionDate = _transactionDate;
+    if (amount == null || categoryId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Pilih kategori dan periksa kembali nominal.'),
+        ),
+      );
+      return;
+    }
 
     setState(() => _isSaving = true);
     try {
-      final supabase = Supabase.instance.client;
-      final category = await supabase
-          .from('categories')
-          .select('id')
-          .eq('name', _selectedCategory)
-          .maybeSingle();
-
-      if (category == null) {
-        throw StateError('Kategori "$_selectedCategory" belum tersedia.');
-      }
-
-      final amount = double.parse(
-        _amountController.text.trim().replaceAll(',', '.'),
-      );
       await supabase.from('transactions').insert({
-        'user_id': supabase.auth.currentUser?.id ??
-            '00000000-0000-0000-0000-000000000000',
+        'user_id': user.id,
         'amount': amount,
-        'type': _type,
-        'note': _descriptionController.text.trim(),
-        'category_id': category['id'],
-        'transaction_date': _transactionDate.toIso8601String().split('T').first,
-      });
+        'type': type,
+        'note': note,
+        'category_id': categoryId,
+        'transaction_date':
+            '${transactionDate.year.toString().padLeft(4, '0')}-'
+                '${transactionDate.month.toString().padLeft(2, '0')}-'
+                '${transactionDate.day.toString().padLeft(2, '0')}',
+      }).timeout(const Duration(seconds: 20));
 
       if (mounted) {
         Navigator.pop(context, true);
@@ -95,7 +144,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.toString())),
+          SnackBar(content: Text(DataErrorMapper.messageFor(error))),
         );
       }
     } finally {
@@ -105,11 +154,124 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     }
   }
 
+  IconData _categoryIcon(String? name) {
+    switch (name) {
+      case 'directions_car':
+        return Icons.directions_car;
+      case 'fastfood':
+        return Icons.fastfood;
+      case 'attach_money':
+        return Icons.attach_money;
+      case 'movie':
+        return Icons.movie;
+      case 'local_hospital':
+        return Icons.local_hospital;
+      case 'school':
+        return Icons.school;
+      case 'card_giftcard':
+        return Icons.card_giftcard;
+      case 'trending_up':
+        return Icons.trending_up;
+      case 'redeem':
+        return Icons.redeem;
+      case 'more_horiz':
+        return Icons.more_horiz;
+      case 'receipt':
+        return Icons.receipt;
+      case 'shopping_cart':
+        return Icons.shopping_cart;
+      default:
+        return Icons.category_outlined;
+    }
+  }
+
+  Widget _categoryField(BuildContext context) {
+    if (_isLoadingCategories) {
+      return InputDecorator(
+        decoration: const InputDecoration(
+          labelText: 'Kategori',
+          prefixIcon: Icon(Icons.category_outlined),
+        ),
+        child: Row(
+          children: [
+            SizedBox.square(
+              dimension: ResponsiveHelper.sp(context, 20),
+              child: const CircularProgressIndicator(strokeWidth: 2),
+            ),
+            SizedBox(width: ResponsiveHelper.wp(context, 3)),
+            const Text('Memuat kategori...'),
+          ],
+        ),
+      );
+    }
+    if (_categoryLoadError != null) {
+      return InputDecorator(
+        decoration: const InputDecoration(
+          labelText: 'Kategori',
+          prefixIcon: Icon(Icons.category_outlined),
+        ),
+        child: Row(
+          children: [
+            Expanded(child: Text(_categoryLoadError!)),
+            TextButton(
+              onPressed: _loadCategories,
+              child: const Text('Coba lagi'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final categories = filterCategoriesByType(_categories, _type);
+    if (categories.isEmpty) {
+      return const InputDecorator(
+        decoration: InputDecoration(
+          labelText: 'Kategori',
+          prefixIcon: Icon(Icons.category_outlined),
+        ),
+        child: Text('Belum ada kategori untuk jenis transaksi ini.'),
+      );
+    }
+    return DropdownButtonFormField<String>(
+      key: ValueKey(_type),
+      initialValue: _selectedCategoryId,
+      isExpanded: true,
+      decoration: const InputDecoration(
+        labelText: 'Kategori',
+        prefixIcon: Icon(Icons.category_outlined),
+      ),
+      items: categories
+          .map(
+            (category) => DropdownMenuItem<String>(
+              value: category['id']?.toString(),
+              child: Row(
+                children: [
+                  Icon(
+                    _categoryIcon(category['icon']?.toString()),
+                    size: ResponsiveHelper.sp(context, 20),
+                  ),
+                  SizedBox(width: ResponsiveHelper.wp(context, 2.5)),
+                  Expanded(child: Text(category['name']?.toString() ?? '')),
+                ],
+              ),
+            ),
+          )
+          .toList(),
+      onChanged: (categoryId) {
+        setState(() => _selectedCategoryId = categoryId);
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final dateLabel = MaterialLocalizations.of(context).formatMediumDate(
       _transactionDate,
     );
+    final canSave = !_isSaving &&
+        !_isLoadingCategories &&
+        _categoryLoadError == null &&
+        _selectedCategoryId != null;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -121,7 +283,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.all(ResponsiveHelper.wp(context, 4.3)),
           children: [
             SegmentedButton<String>(
               segments: const [
@@ -163,21 +325,23 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 }),
                 shape: WidgetStateProperty.all(
                   RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                    borderRadius:
+                        BorderRadius.circular(ResponsiveHelper.sp(context, 12)),
+                  ),
                 ),
               ),
               onSelectionChanged: (selection) {
-                setState(() => _type = selection.first);
+                setState(() {
+                  _type = selection.first;
+                  _selectedCategoryId = null;
+                });
               },
             ),
-            const SizedBox(height: 20),
+            SizedBox(height: ResponsiveHelper.hp(context, 2.5)),
             TextFormField(
               controller: _amountController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-              ],
+              keyboardType: TextInputType.number,
+              inputFormatters: const [RupiahInputFormatter()],
               validator: _validateAmount,
               decoration: const InputDecoration(
                 labelText: 'Nominal',
@@ -185,7 +349,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 prefixText: 'Rp ',
               ),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: ResponsiveHelper.hp(context, 2)),
             TextFormField(
               controller: _descriptionController,
               textCapitalization: TextCapitalization.sentences,
@@ -199,29 +363,13 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 alignLabelWithHint: true,
               ),
             ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              initialValue: _selectedCategory,
-              decoration: const InputDecoration(
-                labelText: 'Kategori',
-                prefixIcon: Icon(Icons.category_outlined),
-              ),
-              items: _categories
-                  .map((category) => DropdownMenuItem(
-                        value: category,
-                        child: Text(category),
-                      ))
-                  .toList(),
-              onChanged: (category) {
-                if (category != null) {
-                  setState(() => _selectedCategory = category);
-                }
-              },
-            ),
-            const SizedBox(height: 16),
+            SizedBox(height: ResponsiveHelper.hp(context, 2)),
+            _categoryField(context),
+            SizedBox(height: ResponsiveHelper.hp(context, 2)),
             InkWell(
               onTap: _selectDate,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius:
+                  BorderRadius.circular(ResponsiveHelper.sp(context, 12)),
               child: InputDecorator(
                 decoration: const InputDecoration(
                   labelText: 'Tanggal',
@@ -231,10 +379,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 child: Text(dateLabel),
               ),
             ),
-            const SizedBox(height: 24),
+            SizedBox(height: ResponsiveHelper.hp(context, 3)),
             Semantics(
               button: true,
-              enabled: !_isSaving,
+              enabled: canSave,
               label: _isSaving ? 'Menyimpan' : 'Simpan',
               child: Container(
                 width: double.infinity,
@@ -244,29 +392,33 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     begin: Alignment.centerLeft,
                     end: Alignment.centerRight,
                   ),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius:
+                      BorderRadius.circular(ResponsiveHelper.sp(context, 12)),
                   boxShadow: [
                     BoxShadow(
                       color: _brightIndigo.withValues(alpha: 0.25),
                       blurRadius: 16,
-                      offset: const Offset(0, 7),
+                      offset: Offset(0, ResponsiveHelper.hp(context, 0.9)),
                     ),
                   ],
                 ),
                 child: Material(
                   color: Colors.transparent,
                   child: InkWell(
-                    onTap: _isSaving ? null : _saveTransaction,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius:
+                        BorderRadius.circular(ResponsiveHelper.sp(context, 12)),
+                    onTap: canSave ? _saveTransaction : null,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      padding: EdgeInsets.symmetric(
+                        vertical: ResponsiveHelper.hp(context, 2),
+                      ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           if (_isSaving)
-                            const SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(
+                            SizedBox.square(
+                              dimension: ResponsiveHelper.sp(context, 18),
+                              child: const CircularProgressIndicator(
                                 strokeWidth: 2,
                                 color: Colors.white,
                               ),
@@ -274,7 +426,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                           else
                             const Icon(Icons.save_outlined,
                                 color: Colors.white),
-                          const SizedBox(width: 9),
+                          SizedBox(width: ResponsiveHelper.wp(context, 2.4)),
                           Text(
                             _isSaving ? 'Menyimpan...' : 'Simpan',
                             style: const TextStyle(
