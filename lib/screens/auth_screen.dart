@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:albarfin_ai/constants/app_colors.dart';
 import 'package:albarfin_ai/helpers/auth_error_mapper.dart';
+import 'package:albarfin_ai/helpers/password_validator.dart';
 import 'package:albarfin_ai/helpers/responsive_helper.dart';
 import 'package:albarfin_ai/widgets/cs_floating_button.dart';
 
@@ -55,13 +56,8 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   String? _validatePassword(String? value) {
+    if (_isRegistering) return PasswordValidator.validate(value);
     if (value == null || value.isEmpty) return 'Masukkan password';
-    if (_isRegistering &&
-        (value.length < 8 ||
-            !RegExp(r'[A-Za-z]').hasMatch(value) ||
-            !RegExp(r'\d').hasMatch(value))) {
-      return 'Password minimal 8 karakter dan mengandung huruf dan angka.';
-    }
     return null;
   }
 

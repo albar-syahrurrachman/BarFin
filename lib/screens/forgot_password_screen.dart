@@ -1,10 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:albarfin_ai/constants/auth_links.dart';
+import 'package:albarfin_ai/helpers/auth_error_mapper.dart';
 import 'package:albarfin_ai/helpers/responsive_helper.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
-  const ForgotPasswordScreen({super.key});
+  const ForgotPasswordScreen({
+    super.key,
+    @visibleForTesting this.sendResetEmail,
+  });
+
+  @visibleForTesting
+  final Future<void> Function(String email)? sendResetEmail;
 
   @override
   State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
@@ -18,31 +28,85 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _emailController = TextEditingController();
   bool _isSending = false;
   bool _emailSent = false;
+  Timer? _resendTimer;
+  int _resendSecondsRemaining = 0;
 
   @override
   void dispose() {
     _emailController.dispose();
+    _resendTimer?.cancel();
     super.dispose();
   }
 
-  Future<void> _sendResetEmail() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+  Future<void> _sendResetEmail({bool isResend = false}) async {
+    if (_isSending) return;
+    if (isResend && _resendSecondsRemaining > 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tunggu beberapa saat sebelum mengirim ulang.'),
+        ),
+      );
+      return;
+    }
+    if (!isResend && !(_formKey.currentState?.validate() ?? false)) return;
+
+    final email = _emailController.text.trim().toLowerCase();
     setState(() => _isSending = true);
 
     try {
-      await Supabase.instance.client.auth.resetPasswordForEmail(
-        _emailController.text.trim(),
+      final request = widget.sendResetEmail?.call(email) ??
+          Supabase.instance.client.auth.resetPasswordForEmail(
+            email,
+            redirectTo: AuthLinks.resetPassword,
+          );
+      await request.timeout(const Duration(seconds: 20));
+      if (!mounted) return;
+
+      _emailController.value = TextEditingValue(
+        text: email,
+        selection: TextSelection.collapsed(offset: email.length),
       );
-      if (mounted) setState(() => _emailSent = true);
-    } catch (error) {
-      if (mounted) {
+      setState(() => _emailSent = true);
+      _startResendCountdown();
+      if (isResend) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.toString())),
+          SnackBar(
+            content: Text(
+              'Jika $email terdaftar, tautan reset akan segera dikirim.',
+            ),
+          ),
         );
       }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AuthErrorMapper.messageFor(error))),
+      );
     } finally {
       if (mounted) setState(() => _isSending = false);
     }
+  }
+
+  void _startResendCountdown() {
+    _resendTimer?.cancel();
+    setState(() => _resendSecondsRemaining = 60);
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_resendSecondsRemaining <= 1) {
+        timer.cancel();
+        _resendTimer = null;
+        setState(() => _resendSecondsRemaining = 0);
+      } else {
+        setState(() => _resendSecondsRemaining--);
+      }
+    });
+  }
+
+  void _editEmail() {
+    setState(() => _emailSent = false);
   }
 
   @override
@@ -210,9 +274,45 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         SizedBox(height: ResponsiveHelper.hp(context, 3)),
         _primaryButton(
           context,
-          label: 'Kembali ke login',
-          icon: Icons.arrow_back_rounded,
+          label: _isSending
+              ? 'Mengirim...'
+              : _resendSecondsRemaining > 0
+                  ? 'Kirim ulang email '
+                      '(${(_resendSecondsRemaining ~/ 60).toString().padLeft(2, '0')}:'
+                      '${(_resendSecondsRemaining % 60).toString().padLeft(2, '0')})'
+                  : 'Kirim ulang email',
+          icon: Icons.refresh_rounded,
+          isLoading: _isSending,
+          onPressed: () => _sendResetEmail(isResend: true),
+        ),
+        SizedBox(height: ResponsiveHelper.hp(context, 1.5)),
+        OutlinedButton(
+          onPressed: _isSending ? null : _editEmail,
+          style: OutlinedButton.styleFrom(
+            padding: EdgeInsets.symmetric(
+              vertical: ResponsiveHelper.hp(context, 1.7),
+            ),
+            side: const BorderSide(color: _blue),
+            shape: RoundedRectangleBorder(
+              borderRadius:
+                  BorderRadius.circular(ResponsiveHelper.sp(context, 12)),
+            ),
+          ),
+          child: Text(
+            'Ganti email',
+            style: TextStyle(
+              color: _blue,
+              fontSize: ResponsiveHelper.sp(context, 14),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        TextButton(
           onPressed: () => Navigator.pop(context),
+          child: Text(
+            'Kembali ke login',
+            style: TextStyle(fontSize: ResponsiveHelper.sp(context, 14)),
+          ),
         ),
       ],
     );
@@ -238,7 +338,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     BuildContext context, {
     required String label,
     required IconData icon,
-    required VoidCallback onPressed,
+    required VoidCallback? onPressed,
     bool isLoading = false,
   }) {
     return Container(
@@ -266,9 +366,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 if (isLoading)
-                  const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(
+                  SizedBox.square(
+                    dimension: ResponsiveHelper.sp(context, 18),
+                    child: const CircularProgressIndicator(
                       strokeWidth: 2,
                       color: Colors.white,
                     ),

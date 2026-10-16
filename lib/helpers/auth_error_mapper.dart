@@ -53,6 +53,13 @@ class AuthErrorMapper {
       return 'Email ini sudah terdaftar. Silakan masuk.';
     }
     if (_matches(details, [
+      'same_password',
+      'same password',
+      'different from the old password',
+    ])) {
+      return 'Password baru harus berbeda dari password lama.';
+    }
+    if (_matches(details, [
       'weak_password',
       'password should be',
       'password is too weak',
@@ -90,6 +97,25 @@ class AuthErrorMapper {
       'email is not confirmed',
     ])) {
       return 'Email belum diverifikasi. Cek kotak masuk atau kirim ulang email verifikasi.';
+    }
+    final code = error.code?.toLowerCase() ?? '';
+    final isRecoveryError = code.contains('recovery') ||
+        _matches(details, [
+          'otp',
+          'recovery',
+          'reset token',
+          'code verifier',
+          'flow state',
+        ]);
+    if (_matches(details, [
+          'otp_expired',
+          'session_not_found',
+          'code verifier could not be found',
+          'no code verifier found',
+          'no code detected in query parameters',
+        ]) ||
+        (isRecoveryError && _matches(details, ['invalid', 'expired']))) {
+      return 'Tautan reset sudah kedaluwarsa atau tidak valid. Minta tautan baru.';
     }
     if (_matches(details, [
       'invalid_credentials',
