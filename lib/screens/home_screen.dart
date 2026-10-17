@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:albarfin_ai/constants/support_contact.dart';
 import 'package:albarfin_ai/helpers/auth_error_mapper.dart';
 import 'package:albarfin_ai/helpers/data_error_mapper.dart';
 import 'package:albarfin_ai/helpers/date_formatter.dart';
+import 'package:albarfin_ai/helpers/password_validator.dart';
 import 'package:albarfin_ai/helpers/responsive_helper.dart';
 
 import '../services/excel_service.dart';
@@ -1003,51 +1006,434 @@ class _HomeScreenState extends State<HomeScreen> {
     return emailName == null || emailName.isEmpty ? 'Pengguna' : emailName;
   }
 
-  Widget _profileDetail(
+  Future<void> _showEditNameDialog(
     BuildContext context,
-    IconData icon,
-    String label,
-    String value,
-  ) {
-    return Padding(
-      padding:
-          EdgeInsets.symmetric(vertical: ResponsiveHelper.hp(context, 1.5)),
-      child: Row(
-        children: [
-          Icon(icon, color: _royalBlue, size: ResponsiveHelper.sp(context, 20)),
-          SizedBox(width: ResponsiveHelper.wp(context, 3.2)),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    color: const Color(0xFF788397),
-                    fontSize: ResponsiveHelper.sp(context, 12),
+    String currentName,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final formKey = GlobalKey<FormState>();
+    final nameController = TextEditingController(text: currentName);
+    var isSubmitting = false;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (dialogBuilderContext, setDialogState) {
+            return PopScope(
+              canPop: !isSubmitting,
+              child: AlertDialog(
+                backgroundColor: Colors.white,
+                insetPadding: EdgeInsets.symmetric(
+                  horizontal: ResponsiveHelper.wp(dialogContext, 5),
+                  vertical: ResponsiveHelper.hp(dialogContext, 3),
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(
+                    ResponsiveHelper.sp(dialogContext, 18),
                   ),
                 ),
-                SizedBox(height: ResponsiveHelper.hp(context, 0.4)),
-                Text(
-                  value,
+                title: Text(
+                  'Ubah Nama',
                   style: TextStyle(
                     color: const Color(0xFF202A3B),
-                    fontSize: ResponsiveHelper.sp(context, 14),
-                    fontWeight: FontWeight.w600,
+                    fontSize: ResponsiveHelper.sp(dialogContext, 18),
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-              ],
-            ),
-          ),
-        ],
-      ),
+                content: SizedBox(
+                  width: double.maxFinite,
+                  child: Form(
+                    key: formKey,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextFormField(
+                          controller: nameController,
+                          textCapitalization: TextCapitalization.words,
+                          enabled: !isSubmitting,
+                          decoration: InputDecoration(
+                            labelText: 'Nama Lengkap',
+                            errorMaxLines: 2,
+                            errorStyle: TextStyle(
+                              fontSize: ResponsiveHelper.sp(dialogContext, 11),
+                              height: 1.3,
+                            ),
+                            prefixIcon: Icon(
+                              Icons.person_outline,
+                              size: ResponsiveHelper.sp(dialogContext, 20),
+                            ),
+                          ),
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Nama tidak boleh kosong';
+                            }
+                            return null;
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                actionsPadding: EdgeInsets.fromLTRB(
+                  ResponsiveHelper.wp(dialogContext, 4),
+                  0,
+                  ResponsiveHelper.wp(dialogContext, 4),
+                  ResponsiveHelper.hp(dialogContext, 1.5),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: isSubmitting
+                        ? null
+                        : () => Navigator.pop(dialogContext),
+                    child: Text(
+                      'Batal',
+                      style: TextStyle(
+                        fontSize: ResponsiveHelper.sp(dialogContext, 14),
+                      ),
+                    ),
+                  ),
+                  FilledButton(
+                    onPressed: isSubmitting
+                        ? null
+                        : () async {
+                            if (!(formKey.currentState?.validate() ?? false)) {
+                              return;
+                            }
+                            setDialogState(() => isSubmitting = true);
+                            final newName = nameController.text.trim();
+                            try {
+                              await _supabase.auth
+                                  .updateUser(
+                                    UserAttributes(
+                                        data: {'full_name': newName}),
+                                  )
+                                  .timeout(const Duration(seconds: 20));
+                              if (dialogContext.mounted) {
+                                Navigator.pop(dialogContext);
+                              }
+                              if (!mounted) return;
+                              setState(() {});
+                              messenger.showSnackBar(
+                                const SnackBar(
+                                  content: Text('Nama berhasil diperbarui.'),
+                                ),
+                              );
+                            } catch (error) {
+                              if (!mounted) return;
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content:
+                                      Text(AuthErrorMapper.messageFor(error)),
+                                ),
+                              );
+                            } finally {
+                              if (dialogContext.mounted) {
+                                setDialogState(() => isSubmitting = false);
+                              }
+                            }
+                          },
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _royalBlue,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: ResponsiveHelper.wp(dialogContext, 4),
+                        vertical: ResponsiveHelper.hp(dialogContext, 1.2),
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          ResponsiveHelper.sp(dialogContext, 10),
+                        ),
+                      ),
+                    ),
+                    child: isSubmitting
+                        ? SizedBox.square(
+                            dimension: ResponsiveHelper.sp(dialogContext, 18),
+                            child: CircularProgressIndicator(
+                              strokeWidth:
+                                  ResponsiveHelper.sp(dialogContext, 2),
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text(
+                            'Simpan',
+                            style: TextStyle(
+                              fontSize: ResponsiveHelper.sp(dialogContext, 14),
+                            ),
+                          ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
     );
+    nameController.dispose();
+  }
+
+  Future<void> _showChangePasswordDialog(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final formKey = GlobalKey<FormState>();
+    final newPasswordController = TextEditingController();
+    final confirmPasswordController = TextEditingController();
+    var isNewPasswordVisible = false;
+    var isConfirmPasswordVisible = false;
+    var isSubmitting = false;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (dialogBuilderContext, setDialogState) {
+            return PopScope(
+              canPop: !isSubmitting,
+              child: AlertDialog(
+                backgroundColor: Colors.white,
+                insetPadding: EdgeInsets.symmetric(
+                  horizontal: ResponsiveHelper.wp(dialogContext, 5),
+                  vertical: ResponsiveHelper.hp(dialogContext, 3),
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(
+                    ResponsiveHelper.sp(dialogContext, 18),
+                  ),
+                ),
+                title: Text(
+                  'Ubah Kata Sandi',
+                  style: TextStyle(
+                    color: const Color(0xFF202A3B),
+                    fontSize: ResponsiveHelper.sp(dialogContext, 18),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                content: SizedBox(
+                  width: double.maxFinite,
+                  child: SingleChildScrollView(
+                    child: Form(
+                      key: formKey,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          TextFormField(
+                            controller: newPasswordController,
+                            obscureText: !isNewPasswordVisible,
+                            enabled: !isSubmitting,
+                            decoration: InputDecoration(
+                              labelText: 'Password Baru',
+                              errorMaxLines: 3,
+                              errorStyle: TextStyle(
+                                fontSize:
+                                    ResponsiveHelper.sp(dialogContext, 11),
+                                height: 1.3,
+                              ),
+                              prefixIcon: Icon(
+                                Icons.lock_outline,
+                                size: ResponsiveHelper.sp(dialogContext, 20),
+                              ),
+                              suffixIcon: IconButton(
+                                tooltip: isNewPasswordVisible
+                                    ? 'Sembunyikan Kata Sandi'
+                                    : 'Tampilkan Kata Sandi',
+                                icon: Icon(
+                                  isNewPasswordVisible
+                                      ? Icons.visibility_off_outlined
+                                      : Icons.visibility_outlined,
+                                  size: ResponsiveHelper.sp(dialogContext, 20),
+                                ),
+                                onPressed: () {
+                                  setDialogState(() {
+                                    isNewPasswordVisible =
+                                        !isNewPasswordVisible;
+                                  });
+                                },
+                              ),
+                            ),
+                            validator: PasswordValidator.validate,
+                          ),
+                          SizedBox(
+                            height: ResponsiveHelper.hp(dialogContext, 1.8),
+                          ),
+                          TextFormField(
+                            controller: confirmPasswordController,
+                            obscureText: !isConfirmPasswordVisible,
+                            enabled: !isSubmitting,
+                            decoration: InputDecoration(
+                              labelText: 'Ulangi Password',
+                              errorMaxLines: 2,
+                              errorStyle: TextStyle(
+                                fontSize:
+                                    ResponsiveHelper.sp(dialogContext, 11),
+                                height: 1.3,
+                              ),
+                              prefixIcon: Icon(
+                                Icons.verified_user_outlined,
+                                size: ResponsiveHelper.sp(dialogContext, 20),
+                              ),
+                              suffixIcon: IconButton(
+                                tooltip: isConfirmPasswordVisible
+                                    ? 'Sembunyikan Kata Sandi'
+                                    : 'Tampilkan Kata Sandi',
+                                icon: Icon(
+                                  isConfirmPasswordVisible
+                                      ? Icons.visibility_off_outlined
+                                      : Icons.visibility_outlined,
+                                  size: ResponsiveHelper.sp(dialogContext, 20),
+                                ),
+                                onPressed: () {
+                                  setDialogState(() {
+                                    isConfirmPasswordVisible =
+                                        !isConfirmPasswordVisible;
+                                  });
+                                },
+                              ),
+                            ),
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return 'Ulangi kata sandi baru';
+                              }
+                              if (value != newPasswordController.text) {
+                                return 'Kata sandi belum sama.';
+                              }
+                              return null;
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                actionsPadding: EdgeInsets.fromLTRB(
+                  ResponsiveHelper.wp(dialogContext, 4),
+                  0,
+                  ResponsiveHelper.wp(dialogContext, 4),
+                  ResponsiveHelper.hp(dialogContext, 1.5),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: isSubmitting
+                        ? null
+                        : () => Navigator.pop(dialogContext),
+                    child: Text(
+                      'Batal',
+                      style: TextStyle(
+                        fontSize: ResponsiveHelper.sp(dialogContext, 14),
+                      ),
+                    ),
+                  ),
+                  FilledButton(
+                    onPressed: isSubmitting
+                        ? null
+                        : () async {
+                            if (!(formKey.currentState?.validate() ?? false)) {
+                              return;
+                            }
+                            setDialogState(() => isSubmitting = true);
+                            final newPassword = newPasswordController.text;
+                            try {
+                              await _supabase.auth
+                                  .updateUser(
+                                    UserAttributes(password: newPassword),
+                                  )
+                                  .timeout(const Duration(seconds: 20));
+                              if (dialogContext.mounted) {
+                                Navigator.pop(dialogContext);
+                              }
+                              if (!mounted) return;
+                              messenger.showSnackBar(
+                                const SnackBar(
+                                  content:
+                                      Text('Kata sandi berhasil diperbarui.'),
+                                ),
+                              );
+                            } catch (error) {
+                              if (!mounted) return;
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content:
+                                      Text(AuthErrorMapper.messageFor(error)),
+                                ),
+                              );
+                            } finally {
+                              if (dialogContext.mounted) {
+                                setDialogState(() => isSubmitting = false);
+                              }
+                            }
+                          },
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _royalBlue,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: ResponsiveHelper.wp(dialogContext, 4),
+                        vertical: ResponsiveHelper.hp(dialogContext, 1.2),
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          ResponsiveHelper.sp(dialogContext, 10),
+                        ),
+                      ),
+                    ),
+                    child: isSubmitting
+                        ? SizedBox.square(
+                            dimension: ResponsiveHelper.sp(dialogContext, 18),
+                            child: CircularProgressIndicator(
+                              strokeWidth:
+                                  ResponsiveHelper.sp(dialogContext, 2),
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text(
+                            'Simpan',
+                            style: TextStyle(
+                              fontSize: ResponsiveHelper.sp(dialogContext, 14),
+                            ),
+                          ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+    newPasswordController.dispose();
+    confirmPasswordController.dispose();
+  }
+
+  Future<void> _contactCustomerService() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final message = SupportContact.messageFor(DateTime.now());
+    final encoded = Uri.encodeComponent(message);
+    final url = Uri.parse(
+      'https://wa.me/${SupportContact.phoneNumber}?text=$encoded',
+    );
+    try {
+      final launched = await launchUrl(
+        url,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && mounted) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Tidak dapat membuka WhatsApp.'),
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Gagal membuka WhatsApp. Silakan coba lagi.'),
+          ),
+        );
+      }
+    }
   }
 
   Widget _profileTab(BuildContext context) {
     final user = _supabase.auth.currentUser;
     final name = _profileName(user);
-    final initial = name.substring(0, 1).toUpperCase();
+    final initial = name.isNotEmpty ? name.substring(0, 1).toUpperCase() : '?';
 
     return SafeArea(
       child: Center(
@@ -1080,12 +1466,19 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               SizedBox(height: ResponsiveHelper.hp(context, 2.75)),
+
+              // Card 1: Identitas Pengguna
               Container(
                 padding: EdgeInsets.all(ResponsiveHelper.wp(context, 5.3)),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE8EDF5)),
+                  borderRadius: BorderRadius.circular(
+                    ResponsiveHelper.sp(context, 16),
+                  ),
+                  border: Border.all(
+                    color: const Color(0xFFE8EDF5),
+                    width: ResponsiveHelper.sp(context, 1),
+                  ),
                   boxShadow: [
                     BoxShadow(
                       color: const Color(0xFF1E3A8A).withValues(alpha: 0.06),
@@ -1124,15 +1517,71 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            name,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: const Color(0xFF202A3B),
-                              fontSize: ResponsiveHelper.sp(context, 18),
-                              fontWeight: FontWeight.w700,
-                            ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  name,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: const Color(0xFF202A3B),
+                                    fontSize: ResponsiveHelper.sp(context, 18),
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              SizedBox(
+                                  width: ResponsiveHelper.wp(context, 1.5)),
+                              Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  onTap: () =>
+                                      _showEditNameDialog(context, name),
+                                  borderRadius: BorderRadius.circular(
+                                    ResponsiveHelper.sp(context, 8),
+                                  ),
+                                  child: Container(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal:
+                                          ResponsiveHelper.wp(context, 2),
+                                      vertical:
+                                          ResponsiveHelper.hp(context, 0.4),
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: _royalBlue.withValues(alpha: 0.08),
+                                      borderRadius: BorderRadius.circular(
+                                        ResponsiveHelper.sp(context, 6),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.edit_outlined,
+                                          size:
+                                              ResponsiveHelper.sp(context, 13),
+                                          color: _royalBlue,
+                                        ),
+                                        SizedBox(
+                                          width:
+                                              ResponsiveHelper.wp(context, 1),
+                                        ),
+                                        Text(
+                                          'Ubah Nama',
+                                          style: TextStyle(
+                                            color: _royalBlue,
+                                            fontSize: ResponsiveHelper.sp(
+                                                context, 11),
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                           SizedBox(height: ResponsiveHelper.hp(context, 0.6)),
                           Text(
@@ -1150,34 +1599,287 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
               ),
-              SizedBox(height: ResponsiveHelper.hp(context, 3.25)),
+
+              // Card 2: Keamanan Akun
+              SizedBox(height: ResponsiveHelper.hp(context, 3)),
               Text(
-                'DETAIL AKUN',
+                'KEAMANAN',
                 style: TextStyle(
                   color: const Color(0xFF788397),
                   fontSize: ResponsiveHelper.sp(context, 11),
                   fontWeight: FontWeight.w700,
+                  letterSpacing: 0.5,
                 ),
               ),
-              SizedBox(height: ResponsiveHelper.hp(context, 1.25)),
+              SizedBox(height: ResponsiveHelper.hp(context, 1.2)),
               Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: ResponsiveHelper.wp(context, 4.3),
-                  vertical: ResponsiveHelper.hp(context, 0.5),
-                ),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE8EDF5)),
+                  borderRadius: BorderRadius.circular(
+                    ResponsiveHelper.sp(context, 16),
+                  ),
+                  border: Border.all(
+                    color: const Color(0xFFE8EDF5),
+                    width: ResponsiveHelper.sp(context, 1),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF1E3A8A).withValues(alpha: 0.04),
+                      blurRadius: ResponsiveHelper.sp(context, 12),
+                      offset: Offset(0, ResponsiveHelper.hp(context, 0.5)),
+                    ),
+                  ],
                 ),
-                child: _profileDetail(
-                  context,
-                  Icons.mail_outline,
-                  'Alamat email',
-                  user?.email ?? 'Tidak tersedia',
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(
+                      ResponsiveHelper.sp(context, 16),
+                    ),
+                    onTap: () => _showChangePasswordDialog(context),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: ResponsiveHelper.wp(context, 4.3),
+                        vertical: ResponsiveHelper.hp(context, 1.8),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: ResponsiveHelper.wp(context, 10)
+                                .clamp(36.0, 44.0)
+                                .toDouble(),
+                            height: ResponsiveHelper.wp(context, 10)
+                                .clamp(36.0, 44.0)
+                                .toDouble(),
+                            decoration: BoxDecoration(
+                              color: _royalBlue.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(
+                                ResponsiveHelper.sp(context, 10),
+                              ),
+                            ),
+                            child: Icon(
+                              Icons.lock_outline,
+                              color: _royalBlue,
+                              size: ResponsiveHelper.sp(context, 20),
+                            ),
+                          ),
+                          SizedBox(width: ResponsiveHelper.wp(context, 3.5)),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Ubah Kata Sandi',
+                                  style: TextStyle(
+                                    color: const Color(0xFF202A3B),
+                                    fontSize: ResponsiveHelper.sp(context, 14),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                SizedBox(
+                                  height: ResponsiveHelper.hp(context, 0.3),
+                                ),
+                                Text(
+                                  'Perbarui kata sandi akunmu',
+                                  style: TextStyle(
+                                    color: const Color(0xFF788397),
+                                    fontSize: ResponsiveHelper.sp(context, 12),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            Icons.chevron_right,
+                            color: const Color(0xFF94A3B8),
+                            size: ResponsiveHelper.sp(context, 20),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
+
+              // Card 3: Bantuan & Informasi
               SizedBox(height: ResponsiveHelper.hp(context, 3)),
+              Text(
+                'BANTUAN & INFORMASI',
+                style: TextStyle(
+                  color: const Color(0xFF788397),
+                  fontSize: ResponsiveHelper.sp(context, 11),
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              SizedBox(height: ResponsiveHelper.hp(context, 1.2)),
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(
+                    ResponsiveHelper.sp(context, 16),
+                  ),
+                  border: Border.all(
+                    color: const Color(0xFFE8EDF5),
+                    width: ResponsiveHelper.sp(context, 1),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF1E3A8A).withValues(alpha: 0.04),
+                      blurRadius: ResponsiveHelper.sp(context, 12),
+                      offset: Offset(0, ResponsiveHelper.hp(context, 0.5)),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  children: [
+                    Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(
+                            ResponsiveHelper.sp(context, 16),
+                          ),
+                        ),
+                        onTap: _contactCustomerService,
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: ResponsiveHelper.wp(context, 4.3),
+                            vertical: ResponsiveHelper.hp(context, 1.8),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: ResponsiveHelper.wp(context, 10)
+                                    .clamp(36.0, 44.0)
+                                    .toDouble(),
+                                height: ResponsiveHelper.wp(context, 10)
+                                    .clamp(36.0, 44.0)
+                                    .toDouble(),
+                                decoration: BoxDecoration(
+                                  color: _teal.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(
+                                    ResponsiveHelper.sp(context, 10),
+                                  ),
+                                ),
+                                child: Icon(
+                                  Icons.support_agent_rounded,
+                                  color: _teal,
+                                  size: ResponsiveHelper.sp(context, 20),
+                                ),
+                              ),
+                              SizedBox(
+                                  width: ResponsiveHelper.wp(context, 3.5)),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Hubungi Customer Service',
+                                      style: TextStyle(
+                                        color: const Color(0xFF202A3B),
+                                        fontSize:
+                                            ResponsiveHelper.sp(context, 14),
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      height: ResponsiveHelper.hp(context, 0.3),
+                                    ),
+                                    Text(
+                                      'Bantuan via WhatsApp',
+                                      style: TextStyle(
+                                        color: const Color(0xFF788397),
+                                        fontSize:
+                                            ResponsiveHelper.sp(context, 12),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Icon(
+                                Icons.chevron_right,
+                                color: const Color(0xFF94A3B8),
+                                size: ResponsiveHelper.sp(context, 20),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Divider(
+                      height: ResponsiveHelper.sp(context, 1),
+                      thickness: ResponsiveHelper.sp(context, 1),
+                      color: const Color(0xFFF1F5F9),
+                      indent: ResponsiveHelper.wp(context, 17.5),
+                    ),
+                    Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: ResponsiveHelper.wp(context, 4.3),
+                        vertical: ResponsiveHelper.hp(context, 1.8),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: ResponsiveHelper.wp(context, 10)
+                                .clamp(36.0, 44.0)
+                                .toDouble(),
+                            height: ResponsiveHelper.wp(context, 10)
+                                .clamp(36.0, 44.0)
+                                .toDouble(),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF64748B)
+                                  .withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(
+                                ResponsiveHelper.sp(context, 10),
+                              ),
+                            ),
+                            child: Icon(
+                              Icons.info_outline_rounded,
+                              color: const Color(0xFF64748B),
+                              size: ResponsiveHelper.sp(context, 20),
+                            ),
+                          ),
+                          SizedBox(width: ResponsiveHelper.wp(context, 3.5)),
+                          Expanded(
+                            child: Text(
+                              'Versi Aplikasi',
+                              style: TextStyle(
+                                color: const Color(0xFF202A3B),
+                                fontSize: ResponsiveHelper.sp(context, 14),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: ResponsiveHelper.wp(context, 2.7),
+                              vertical: ResponsiveHelper.hp(context, 0.4),
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(
+                                ResponsiveHelper.sp(context, 8),
+                              ),
+                            ),
+                            child: Text(
+                              'v1.0.0',
+                              style: TextStyle(
+                                color: const Color(0xFF64748B),
+                                fontSize: ResponsiveHelper.sp(context, 12),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Tombol Logout
+              SizedBox(height: ResponsiveHelper.hp(context, 3.5)),
               OutlinedButton.icon(
                 onPressed: _isSigningOut ? null : _signOut,
                 icon: _isSigningOut
@@ -1187,16 +1889,23 @@ class _HomeScreenState extends State<HomeScreen> {
                           strokeWidth: ResponsiveHelper.sp(context, 2),
                         ),
                       )
-                    : Icon(Icons.logout_rounded,
-                        size: ResponsiveHelper.sp(context, 18)),
+                    : Icon(
+                        Icons.logout_rounded,
+                        size: ResponsiveHelper.sp(context, 18),
+                      ),
                 label: Text(
                   _isSigningOut ? 'Keluar...' : 'Logout',
-                  style: TextStyle(fontSize: ResponsiveHelper.sp(context, 14)),
+                  style: TextStyle(
+                    fontSize: ResponsiveHelper.sp(context, 14),
+                  ),
                 ),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: const Color(0xFFDC4654),
                   backgroundColor: Colors.white,
-                  side: const BorderSide(color: Color(0xFFF2C9CD)),
+                  side: BorderSide(
+                    color: const Color(0xFFF2C9CD),
+                    width: ResponsiveHelper.sp(context, 1),
+                  ),
                   padding: EdgeInsets.symmetric(
                     vertical: ResponsiveHelper.hp(context, 1.9),
                   ),
@@ -1207,6 +1916,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
+              _copyrightFooter(context),
             ],
           ),
         ),

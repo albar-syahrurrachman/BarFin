@@ -601,10 +601,17 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         backgroundColor: const Color(0xFFF8FAFC),
         appBar: AppBar(
           title: Text(
-            widget.existing == null
-                ? 'Input Transaksi Manual'
-                : 'Ubah Transaksi',
+            widget.existing == null ? 'Tambah Transaksi' : 'Ubah Transaksi',
+            style: TextStyle(
+              fontSize: ResponsiveHelper.sp(context, 18),
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF202A3B),
+            ),
           ),
+          centerTitle: false,
+          titleSpacing: ResponsiveHelper.wp(context, 1),
+          elevation: 0,
+          scrolledUnderElevation: 0,
           backgroundColor: const Color(0xFFF8FAFC),
           foregroundColor: const Color(0xFF202A3B),
         ),

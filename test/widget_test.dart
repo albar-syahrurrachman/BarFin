@@ -60,7 +60,7 @@ void main() {
       (WidgetTester tester) async {
     await tester.pumpWidget(const MaterialApp(home: AddTransactionScreen()));
 
-    expect(find.text('Input Transaksi Manual'), findsOneWidget);
+    expect(find.text('Tambah Transaksi'), findsOneWidget);
     expect(find.text('Nominal'), findsOneWidget);
     expect(find.text('Keterangan / Catatan'), findsOneWidget);
     expect(find.text('Kategori'), findsOneWidget);
