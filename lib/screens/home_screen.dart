@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -13,6 +14,7 @@ import 'package:albarfin_ai/helpers/responsive_helper.dart';
 
 import '../services/excel_service.dart';
 import 'add_transaction_screen.dart';
+import 'crop_avatar_screen.dart';
 
 const _royalBlue = Color(0xFF3B82F6);
 const _electricIndigo = Color(0xFF4F46E5);
@@ -27,6 +29,8 @@ class _DailyTransactionGroup {
   final DateTime? date;
   final List<Map<String, dynamic>> transactions = [];
 }
+
+enum _AvatarOption { camera, gallery, remove }
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -793,7 +797,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           child: Icon(
             Icons.receipt_long,
-            color: _teal,
+            color: _royalBlue,
             size: ResponsiveHelper.sp(context, 38),
           ),
         ),
@@ -994,6 +998,173 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     final emailName = user?.email?.split('@').first.trim();
     return emailName == null || emailName.isEmpty ? 'Pengguna' : emailName;
+  }
+
+  Future<void> _showAvatarOptions(bool hasAvatar) async {
+    final option = await showModalBottomSheet<_AvatarOption>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (sheetContext) => Container(
+        padding: EdgeInsets.fromLTRB(
+          ResponsiveHelper.wp(sheetContext, 5),
+          ResponsiveHelper.hp(sheetContext, 2.5),
+          ResponsiveHelper.wp(sheetContext, 5),
+          ResponsiveHelper.hp(sheetContext, 2),
+        ),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: ResponsiveHelper.wp(sheetContext, 10),
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFD7DEE8),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              SizedBox(height: ResponsiveHelper.hp(sheetContext, 2.5)),
+              Text(
+                'Foto Profil',
+                style: TextStyle(
+                  color: const Color(0xFF202A3B),
+                  fontSize: ResponsiveHelper.sp(sheetContext, 18),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              SizedBox(height: ResponsiveHelper.hp(sheetContext, 1)),
+              _avatarOptionTile(
+                sheetContext,
+                icon: Icons.camera_alt_rounded,
+                title: 'Ambil dari Kamera',
+                onTap: () => Navigator.pop(sheetContext, _AvatarOption.camera),
+              ),
+              _avatarOptionTile(
+                sheetContext,
+                icon: Icons.photo_library_rounded,
+                title: 'Pilih dari Galeri',
+                onTap: () => Navigator.pop(sheetContext, _AvatarOption.gallery),
+              ),
+              if (hasAvatar)
+                _avatarOptionTile(
+                  sheetContext,
+                  icon: Icons.delete_outline_rounded,
+                  title: 'Hapus Foto Profil',
+                  foregroundColor: const Color(0xFFEF4444),
+                  onTap: () =>
+                      Navigator.pop(sheetContext, _AvatarOption.remove),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (!mounted || option == null) return;
+    switch (option) {
+      case _AvatarOption.camera:
+        await _pickAvatar(ImageSource.camera);
+      case _AvatarOption.gallery:
+        await _pickAvatar(ImageSource.gallery);
+      case _AvatarOption.remove:
+        await _removeAvatar();
+    }
+  }
+
+  Widget _avatarOptionTile(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required VoidCallback onTap,
+    Color foregroundColor = const Color(0xFF3B82F6),
+  }) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Container(
+        width: ResponsiveHelper.wp(context, 11),
+        height: ResponsiveHelper.wp(context, 11),
+        decoration: BoxDecoration(
+          color: foregroundColor.withValues(alpha: 0.09),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Icon(icon, color: foregroundColor),
+      ),
+      title: Text(
+        title,
+        style: TextStyle(
+          color: foregroundColor == const Color(0xFFEF4444)
+              ? foregroundColor
+              : const Color(0xFF202A3B),
+          fontSize: ResponsiveHelper.sp(context, 14),
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: onTap,
+    );
+  }
+
+  Future<void> _pickAvatar(ImageSource source) async {
+    try {
+      final image = await ImagePicker().pickImage(
+        source: source,
+        imageQuality: 100,
+      );
+      if (image == null || !mounted) return;
+
+      final saved = await Navigator.of(context).push<bool>(
+        MaterialPageRoute<bool>(
+          builder: (_) => CropAvatarScreen(imageFile: image),
+        ),
+      );
+      if (saved == true && mounted) {
+        setState(() {});
+        AppNotification.showSuccess(
+          context,
+          'Foto profil berhasil diperbarui.',
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        AppNotification.showError(
+          context,
+          'Foto profil gagal dipilih. Silakan coba lagi.',
+        );
+      }
+    }
+  }
+
+  Future<void> _removeAvatar() async {
+    final user = _supabase.auth.currentUser;
+    if (user == null) {
+      AppNotification.showError(context, 'Sesi berakhir. Silakan masuk lagi.');
+      return;
+    }
+
+    try {
+      final metadata = <String, dynamic>{...?user.userMetadata}
+        ..remove('avatar_url');
+      await _supabase.auth.updateUser(UserAttributes(data: metadata));
+      if (!mounted) return;
+      setState(() {});
+      AppNotification.showSuccess(context, 'Foto profil berhasil dihapus.');
+    } catch (_) {
+      if (mounted) {
+        AppNotification.showError(
+          context,
+          'Foto profil gagal dihapus. Silakan coba lagi.',
+        );
+      }
+    }
   }
 
   Future<void> _showEditNameDialog(
@@ -1408,10 +1579,25 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Widget _avatarInitial(String initial, BuildContext context) {
+    return Center(
+      child: Text(
+        initial,
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: ResponsiveHelper.sp(context, 25),
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+
   Widget _profileTab(BuildContext context) {
     final user = _supabase.auth.currentUser;
     final name = _profileName(user);
     final initial = name.isNotEmpty ? name.substring(0, 1).toUpperCase() : '?';
+    final avatarUrl = user?.userMetadata?['avatar_url']?.toString().trim();
+    final hasAvatar = avatarUrl != null && avatarUrl.isNotEmpty;
 
     return SafeArea(
       child: Center(
@@ -1467,26 +1653,63 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 child: Row(
                   children: [
-                    Container(
-                      width: ResponsiveHelper.wp(context, 16.5)
-                          .clamp(60.0, 76.0)
-                          .toDouble(),
-                      height: ResponsiveHelper.wp(context, 16.5)
-                          .clamp(60.0, 76.0)
-                          .toDouble(),
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          colors: [_royalBlue, _electricIndigo],
-                        ),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        initial,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: ResponsiveHelper.sp(context, 25),
-                          fontWeight: FontWeight.w700,
+                    Semantics(
+                      button: true,
+                      label: 'Ubah foto profil',
+                      child: InkWell(
+                        onTap: () => _showAvatarOptions(hasAvatar),
+                        customBorder: const CircleBorder(),
+                        child: SizedBox.square(
+                          dimension: ResponsiveHelper.wp(context, 16.5)
+                              .clamp(60.0, 76.0)
+                              .toDouble(),
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Positioned.fill(
+                                child: Container(
+                                  decoration: const BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    gradient: LinearGradient(
+                                      colors: [_royalBlue, _electricIndigo],
+                                    ),
+                                  ),
+                                  child: ClipOval(
+                                    child: hasAvatar
+                                        ? Image.network(
+                                            avatarUrl,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, __, ___) =>
+                                                _avatarInitial(
+                                                    initial, context),
+                                          )
+                                        : _avatarInitial(initial, context),
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                right: -2,
+                                bottom: -2,
+                                child: Container(
+                                  width: ResponsiveHelper.wp(context, 7),
+                                  height: ResponsiveHelper.wp(context, 7),
+                                  decoration: BoxDecoration(
+                                    color: _royalBlue,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.white,
+                                      width: 2,
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    Icons.camera_alt_rounded,
+                                    size: ResponsiveHelper.sp(context, 13),
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -1495,71 +1718,62 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  name,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: const Color(0xFF202A3B),
-                                    fontSize: ResponsiveHelper.sp(context, 18),
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                          Text(
+                            name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: const Color(0xFF202A3B),
+                              fontSize: ResponsiveHelper.sp(context, 17),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          SizedBox(height: ResponsiveHelper.hp(context, 0.8)),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                onTap: () => _showEditNameDialog(context, name),
+                                borderRadius: BorderRadius.circular(
+                                  ResponsiveHelper.sp(context, 8),
                                 ),
-                              ),
-                              SizedBox(
-                                  width: ResponsiveHelper.wp(context, 1.5)),
-                              Material(
-                                color: Colors.transparent,
-                                child: InkWell(
-                                  onTap: () =>
-                                      _showEditNameDialog(context, name),
-                                  borderRadius: BorderRadius.circular(
-                                    ResponsiveHelper.sp(context, 8),
+                                child: Container(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: ResponsiveHelper.wp(context, 2),
+                                    vertical: ResponsiveHelper.hp(context, 0.4),
                                   ),
-                                  child: Container(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal:
-                                          ResponsiveHelper.wp(context, 2),
-                                      vertical:
-                                          ResponsiveHelper.hp(context, 0.4),
+                                  decoration: BoxDecoration(
+                                    color: _royalBlue.withValues(alpha: 0.08),
+                                    borderRadius: BorderRadius.circular(
+                                      ResponsiveHelper.sp(context, 6),
                                     ),
-                                    decoration: BoxDecoration(
-                                      color: _royalBlue.withValues(alpha: 0.08),
-                                      borderRadius: BorderRadius.circular(
-                                        ResponsiveHelper.sp(context, 6),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.edit_outlined,
+                                        size: ResponsiveHelper.sp(context, 13),
+                                        color: _royalBlue,
                                       ),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.edit_outlined,
-                                          size:
-                                              ResponsiveHelper.sp(context, 13),
+                                      SizedBox(
+                                        width: ResponsiveHelper.wp(context, 1),
+                                      ),
+                                      Text(
+                                        'Ubah Nama',
+                                        style: TextStyle(
                                           color: _royalBlue,
+                                          fontSize:
+                                              ResponsiveHelper.sp(context, 11),
+                                          fontWeight: FontWeight.w600,
                                         ),
-                                        SizedBox(
-                                          width:
-                                              ResponsiveHelper.wp(context, 1),
-                                        ),
-                                        Text(
-                                          'Ubah Nama',
-                                          style: TextStyle(
-                                            color: _royalBlue,
-                                            fontSize: ResponsiveHelper.sp(
-                                                context, 11),
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
-                            ],
+                            ),
                           ),
                           SizedBox(height: ResponsiveHelper.hp(context, 0.6)),
                           Text(
