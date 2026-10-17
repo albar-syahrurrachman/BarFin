@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import Image from 'next/image';
 import { supabase } from '@/lib/supabase';
 import {
   Users,
@@ -17,6 +18,8 @@ import {
   ShieldCheck,
   TrendingUp,
   Download,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 
 interface AdminStats {
@@ -46,6 +49,7 @@ export default function AdminDashboardPage() {
   // Login form states
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
@@ -268,8 +272,18 @@ export default function AdminDashboardPage() {
       <div className="min-h-screen bg-gradient-to-b from-[#0F1E3D] to-[#090D1A] flex items-center justify-center p-4">
         <div className="w-full max-w-md bg-[#131E3A] border border-[#F59E0B]/30 rounded-2xl p-8 shadow-2xl backdrop-blur-sm">
           <div className="text-center mb-8">
-            <div className="w-16 h-16 bg-[#F59E0B]/15 rounded-full flex items-center justify-center mx-auto mb-4 border border-[#F59E0B]/40">
-              <Crown className="w-8 h-8 text-[#F59E0B]" />
+            <div className="relative w-20 h-20 mx-auto mb-4">
+              <Image
+                src="/logo.png"
+                alt="BarFin Logo"
+                width={80}
+                height={80}
+                className="w-20 h-20 rounded-2xl shadow-xl shadow-black/40 border-2 border-[#F59E0B]/40 object-cover"
+                priority
+              />
+              <div className="absolute -bottom-1 -right-1 bg-[#F59E0B] p-1 rounded-full text-[#0A1128] shadow-md">
+                <Crown className="w-3.5 h-3.5" />
+              </div>
             </div>
             <h1 className="text-2xl font-bold text-white tracking-tight">BarFin Admin Panel</h1>
             <p className="text-sm text-slate-400 mt-1">
@@ -294,7 +308,7 @@ export default function AdminDashboardPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="albars2020@gmail.com"
+                placeholder="nama@domain.com"
                 className="w-full px-4 py-3 bg-[#0B132B] border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#F59E0B] focus:ring-1 focus:ring-[#F59E0B]"
               />
             </div>
@@ -303,14 +317,28 @@ export default function AdminDashboardPage() {
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">
                 Kata Sandi
               </label>
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full px-4 py-3 bg-[#0B132B] border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#F59E0B] focus:ring-1 focus:ring-[#F59E0B]"
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Masukkan kata sandi..."
+                  className="w-full pl-4 pr-11 py-3 bg-[#0B132B] border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#F59E0B] focus:ring-1 focus:ring-[#F59E0B]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition focus:outline-none"
+                  title={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                >
+                  {showPassword ? (
+                    <EyeOff className="w-5 h-5" />
+                  ) : (
+                    <Eye className="w-5 h-5" />
+                  )}
+                </button>
+              </div>
             </div>
 
             <button
@@ -349,9 +377,13 @@ export default function AdminDashboardPage() {
       <header className="border-b border-slate-800 bg-[#0F1E3D]/80 backdrop-blur-md sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#F59E0B]/15 border border-[#F59E0B]/40 flex items-center justify-center">
-              <Crown className="w-5 h-5 text-[#F59E0B]" />
-            </div>
+            <Image
+              src="/logo.png"
+              alt="BarFin Logo"
+              width={40}
+              height={40}
+              className="w-10 h-10 rounded-xl border border-[#F59E0B]/40 shadow-md object-cover"
+            />
             <div>
               <span className="font-bold text-lg text-white">BarFin</span>
               <span className="ml-2 text-xs px-2 py-0.5 rounded-full bg-[#F59E0B]/20 text-[#F59E0B] font-semibold border border-[#F59E0B]/30">
