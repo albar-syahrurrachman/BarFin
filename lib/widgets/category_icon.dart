@@ -70,7 +70,7 @@ class CategoryIcon extends StatelessWidget {
     if (normalized.contains('invest')) return Icons.trending_up;
     if (normalized.contains('kesehatan')) return Icons.medical_services_outlined;
     if (normalized.contains('pendidikan')) return Icons.school_outlined;
-    return Icons.category;
+    return Icons.grid_view_rounded;
   }
 
   /// Warna default kategori

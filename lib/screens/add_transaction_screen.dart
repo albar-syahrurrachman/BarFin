@@ -466,7 +466,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       return InputDecorator(
         decoration: const InputDecoration(
           labelText: 'Kategori',
-          prefixIcon: Icon(Icons.category_outlined),
+          prefixIcon: Icon(Icons.grid_view_rounded),
         ),
         child: Row(
           children: [
@@ -484,7 +484,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       return InputDecorator(
         decoration: const InputDecoration(
           labelText: 'Kategori',
-          prefixIcon: Icon(Icons.category_outlined),
+          prefixIcon: Icon(Icons.grid_view_rounded),
         ),
         child: Row(
           children: [
@@ -503,7 +503,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       return const InputDecorator(
         decoration: InputDecoration(
           labelText: 'Kategori',
-          prefixIcon: Icon(Icons.category_outlined),
+          prefixIcon: Icon(Icons.grid_view_rounded),
         ),
         child: Text('Belum ada kategori untuk jenis transaksi ini.'),
       );
@@ -514,7 +514,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       isExpanded: true,
       decoration: const InputDecoration(
         labelText: 'Kategori',
-        prefixIcon: Icon(Icons.category_outlined),
+        prefixIcon: Icon(Icons.grid_view_rounded),
       ),
       items: categories
           .map(
