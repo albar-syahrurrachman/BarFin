@@ -37,7 +37,7 @@ BEGIN
 END;
 $$;
 
--- 2. Fungsi Daftar Pengguna & Status Lisensi
+-- 2. Fungsi Daftar Pengguna & Status Lisensi (Lengkap dengan Foto Profil & Metrik Aktivitas)
 CREATE OR REPLACE FUNCTION get_admin_users_list()
 RETURNS json
 LANGUAGE plpgsql
@@ -60,9 +60,12 @@ BEGIN
       'created_at', u.created_at,
       'last_sign_in_at', u.last_sign_in_at,
       'name', coalesce(u.raw_user_meta_data->>'name', split_part(u.email, '@', 1)),
+      'avatar_url', u.raw_user_meta_data->>'avatar_url',
       'is_premium', coalesce((u.raw_user_meta_data->>'is_premium')::boolean, false),
       'export_count', coalesce((u.raw_user_meta_data->>'export_count')::int, 0),
-      'export_month', u.raw_user_meta_data->>'export_month'
+      'export_month', u.raw_user_meta_data->>'export_month',
+      'total_tx_count', (SELECT count(*) FROM public.transactions WHERE user_id = u.id),
+      'total_tx_volume', (SELECT coalesce(sum(amount), 0) FROM public.transactions WHERE user_id = u.id)
     ) ORDER BY u.created_at DESC
   ) INTO v_result
   FROM auth.users u;
@@ -135,3 +138,27 @@ BEGIN
   );
 END;
 $$;
+
+-- 5. Fungsi Reset Kuota Ekspor Manual Pengguna
+CREATE OR REPLACE FUNCTION admin_reset_export_quota(target_user_id uuid)
+RETURNS json
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+DECLARE
+  v_requester_email text;
+BEGIN
+  v_requester_email := auth.jwt() ->> 'email';
+  IF v_requester_email IS NULL OR v_requester_email != 'albars2020@gmail.com' THEN
+    RAISE EXCEPTION 'Akses ditolak. Anda bukan Administrator BarFin.';
+  END IF;
+
+  UPDATE auth.users
+  SET raw_user_meta_data = coalesce(raw_user_meta_data, '{}'::jsonb) || jsonb_build_object('export_count', 0)
+  WHERE id = target_user_id;
+
+  RETURN json_build_object('success', true, 'message', 'Kuota ekspor berhasil direset menjadi 3x!');
+END;
+$$;
+

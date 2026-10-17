@@ -20,6 +20,12 @@ import {
   Download,
   Eye,
   EyeOff,
+  X,
+  Calendar,
+  Clock,
+  RotateCcw,
+  BadgeCheck,
+  ExternalLink,
 } from 'lucide-react';
 
 interface AdminStats {
@@ -34,11 +40,14 @@ interface UserItem {
   id: string;
   email: string;
   name: string;
+  avatar_url?: string | null;
   created_at: string;
   last_sign_in_at?: string;
   is_premium: boolean;
   export_count: number;
   export_month?: string;
+  total_tx_count?: number;
+  total_tx_volume?: number;
 }
 
 export default function AdminDashboardPage() {
@@ -75,6 +84,11 @@ export default function AdminDashboardPage() {
     message: string;
   } | null>(null);
   const [copiedWa, setCopiedWa] = useState(false);
+
+  // User detail modal states
+  const [selectedUser, setSelectedUser] = useState<UserItem | null>(null);
+  const [isResettingQuota, setIsResettingQuota] = useState(false);
+  const [copiedUserId, setCopiedUserId] = useState(false);
 
   // Check auth session
   useEffect(() => {
@@ -196,8 +210,13 @@ export default function AdminDashboardPage() {
     }
   }
 
-  // Handle Toggle PRO from table
-  async function handleTogglePro(userId: string, currentPro: boolean) {
+  // Handle Toggle PRO from table or modal
+  async function handleTogglePro(userId: string, currentPro: boolean, userEmail?: string) {
+    if (userEmail && userEmail.toLowerCase() === 'albars2020@gmail.com') {
+      alert('Akun Owner BarFin memiliki status PRO permanen dan tidak dapat dicabut demi keamanan.');
+      return;
+    }
+
     const confirmMsg = currentPro
       ? 'Yakin ingin mencabut status PRO dari pengguna ini?'
       : 'Aktifkan status BarFin Premium seumur hidup untuk pengguna ini?';
@@ -211,8 +230,32 @@ export default function AdminDashboardPage() {
       });
       if (error) throw error;
       loadDashboardData();
+      if (selectedUser && selectedUser.id === userId) {
+        setSelectedUser((prev) => (prev ? { ...prev, is_premium: !currentPro } : null));
+      }
     } catch (err) {
       alert('Gagal memperbarui status: ' + (err instanceof Error ? err.message : String(err)));
+    }
+  }
+
+  // Handle Reset Export Quota
+  async function handleResetQuota(userId: string) {
+    if (!window.confirm('Reset sisa kuota ekspor pengguna ini menjadi 3x lagi untuk bulan ini?')) return;
+    setIsResettingQuota(true);
+    try {
+      const { error } = await supabase.rpc('admin_reset_export_quota', {
+        target_user_id: userId,
+      });
+      if (error) throw error;
+      alert('Berhasil! Kuota ekspor pengguna telah dikembalikan menjadi 3x.');
+      loadDashboardData();
+      if (selectedUser && selectedUser.id === userId) {
+        setSelectedUser((prev) => (prev ? { ...prev, export_count: 0 } : null));
+      }
+    } catch (err) {
+      alert('Gagal mereset kuota: ' + (err instanceof Error ? err.message : String(err)));
+    } finally {
+      setIsResettingQuota(false);
     }
   }
 
@@ -662,14 +705,26 @@ export default function AdminDashboardPage() {
                         key={u.id}
                         className="hover:bg-slate-800/30 transition duration-150"
                       >
-                        {/* Name & Email */}
+                        {/* Name, Avatar & Email */}
                         <td className="py-4 px-5">
-                          <div className="flex items-center gap-3">
-                            <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center font-bold text-xs uppercase shrink-0">
-                              {u.name ? u.name.slice(0, 2) : 'BF'}
-                            </div>
+                          <div
+                            onClick={() => setSelectedUser(u)}
+                            className="flex items-center gap-3 cursor-pointer group"
+                            title="Klik untuk melihat detail profil lengkap"
+                          >
+                            {u.avatar_url ? (
+                              <img
+                                src={u.avatar_url}
+                                alt={u.name}
+                                className="w-9 h-9 rounded-full object-cover border border-[#F59E0B]/50 shrink-0 shadow-sm group-hover:scale-105 transition"
+                              />
+                            ) : (
+                              <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center font-bold text-xs uppercase shrink-0 group-hover:scale-105 transition">
+                                {u.name ? u.name.slice(0, 2) : 'BF'}
+                              </div>
+                            )}
                             <div className="min-w-0">
-                              <p className="font-semibold text-white truncate max-w-[200px]">
+                              <p className="font-semibold text-white group-hover:text-[#F59E0B] transition truncate max-w-[200px]">
                                 {u.name}
                               </p>
                               <p className="text-xs text-slate-400 truncate max-w-[200px]">
@@ -681,7 +736,12 @@ export default function AdminDashboardPage() {
 
                         {/* PRO Status */}
                         <td className="py-4 px-5">
-                          {u.is_premium ? (
+                          {u.email.toLowerCase() === 'albars2020@gmail.com' ? (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#F59E0B]/20 text-[#F59E0B] border border-[#F59E0B]/40">
+                              <Crown className="w-3.5 h-3.5" />
+                              <span>OWNER PRO</span>
+                            </span>
+                          ) : u.is_premium ? (
                             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/30">
                               <Crown className="w-3.5 h-3.5" />
                               <span>PRO LIFETIME</span>
@@ -700,13 +760,34 @@ export default function AdminDashboardPage() {
                               ♾️ Unlimited
                             </span>
                           ) : remainingQuota > 0 ? (
-                            <span className="text-xs text-slate-300">
-                              <strong>{remainingQuota}x</strong> sisa bulan ini
-                            </span>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs text-slate-300">
+                                <strong>{remainingQuota}x</strong> sisa bulan ini
+                              </span>
+                              <button
+                                onClick={() => handleResetQuota(u.id)}
+                                disabled={isResettingQuota}
+                                title="Reset kuota ke 3x"
+                                className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-blue-400 transition"
+                              >
+                                <RotateCcw className="w-3 h-3" />
+                              </button>
+                            </div>
                           ) : (
-                            <span className="text-xs font-bold text-red-400">
-                              Habis (0x sisa)
-                            </span>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-bold text-red-400">
+                                Habis (0x sisa)
+                              </span>
+                              <button
+                                onClick={() => handleResetQuota(u.id)}
+                                disabled={isResettingQuota}
+                                title="Beri bonus reset kuota 3x"
+                                className="px-1.5 py-0.5 rounded bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-bold transition flex items-center gap-1"
+                              >
+                                <RotateCcw className="w-2.5 h-2.5" />
+                                <span>+3x</span>
+                              </button>
+                            </div>
                           )}
                         </td>
 
@@ -721,16 +802,32 @@ export default function AdminDashboardPage() {
 
                         {/* Actions */}
                         <td className="py-4 px-5 text-right">
-                          <button
-                            onClick={() => handleTogglePro(u.id, u.is_premium)}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition duration-150 ${
-                              u.is_premium
-                                ? 'bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30'
-                                : 'bg-[#F59E0B] hover:bg-[#D97706] text-[#0A1128] shadow-sm'
-                            }`}
-                          >
-                            {u.is_premium ? 'Cabut PRO' : '👑 Jadikan PRO'}
-                          </button>
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              onClick={() => setSelectedUser(u)}
+                              className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-semibold border border-slate-700 transition"
+                              title="Lihat Detail Profil Pengguna"
+                            >
+                              Detail
+                            </button>
+
+                            {u.email.toLowerCase() === 'albars2020@gmail.com' ? (
+                              <span className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#F59E0B]/10 text-[#F59E0B] border border-[#F59E0B]/30 cursor-default">
+                                👑 Owner
+                              </span>
+                            ) : (
+                              <button
+                                onClick={() => handleTogglePro(u.id, u.is_premium, u.email)}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition duration-150 ${
+                                  u.is_premium
+                                    ? 'bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30'
+                                    : 'bg-[#F59E0B] hover:bg-[#D97706] text-[#0A1128] shadow-sm'
+                                }`}
+                              >
+                                {u.is_premium ? 'Cabut PRO' : '👑 Jadikan PRO'}
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -741,6 +838,203 @@ export default function AdminDashboardPage() {
           </div>
         </section>
       </main>
+
+      {/* User Profile Detail Modal */}
+      {selectedUser && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-[#101B38] border border-slate-700/80 rounded-3xl p-6 sm:p-7 shadow-2xl relative text-slate-200 animate-in fade-in zoom-in-95 duration-200">
+            {/* Close Button */}
+            <button
+              onClick={() => setSelectedUser(null)}
+              className="absolute top-5 right-5 p-2 text-slate-400 hover:text-white rounded-xl bg-slate-800/80 hover:bg-slate-700 transition"
+              title="Tutup"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            {/* Profile Header */}
+            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 pb-6 border-b border-slate-800">
+              <div className="relative shrink-0">
+                {selectedUser.avatar_url ? (
+                  <img
+                    src={selectedUser.avatar_url}
+                    alt={selectedUser.name}
+                    className="w-20 h-20 rounded-2xl object-cover border-2 border-[#F59E0B] shadow-xl shadow-black/40"
+                  />
+                ) : (
+                  <div className="w-20 h-20 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center text-2xl font-bold uppercase border-2 border-slate-700 shadow-xl">
+                    {selectedUser.name ? selectedUser.name.slice(0, 2) : 'BF'}
+                  </div>
+                )}
+                {selectedUser.is_premium && (
+                  <div className="absolute -bottom-1 -right-1 bg-[#F59E0B] p-1 rounded-full text-[#0A1128] shadow-md">
+                    <Crown className="w-3.5 h-3.5" />
+                  </div>
+                )}
+              </div>
+
+              <div className="text-center sm:text-left min-w-0">
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                  <h3 className="text-xl font-bold text-white truncate max-w-[260px]">
+                    {selectedUser.name}
+                  </h3>
+                  {selectedUser.email.toLowerCase() === 'albars2020@gmail.com' ? (
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#F59E0B]/20 text-[#F59E0B] border border-[#F59E0B]/40">
+                      👑 OWNER
+                    </span>
+                  ) : selectedUser.is_premium ? (
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#F59E0B]/20 text-[#F59E0B] border border-[#F59E0B]/40 flex items-center gap-1">
+                      <Crown className="w-3 h-3" /> PRO Member
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700">
+                      Free User
+                    </span>
+                  )}
+                </div>
+                <p className="text-sm text-slate-400 mt-1 break-all">{selectedUser.email}</p>
+                {selectedUser.avatar_url && (
+                  <a
+                    href={selectedUser.avatar_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-xs text-blue-400 hover:text-blue-300 mt-2 hover:underline"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Buka Foto Ukuran Penuh</span>
+                  </a>
+                )}
+              </div>
+            </div>
+
+            {/* Details Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 py-5 text-xs">
+              <div className="bg-[#0B132B] p-3.5 rounded-xl border border-slate-800/80">
+                <p className="text-slate-400 mb-1 flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-blue-400" />
+                  <span>Tanggal Mendaftar</span>
+                </p>
+                <p className="font-semibold text-white">
+                  {new Date(selectedUser.created_at).toLocaleDateString('id-ID', {
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </p>
+              </div>
+
+              <div className="bg-[#0B132B] p-3.5 rounded-xl border border-slate-800/80">
+                <p className="text-slate-400 mb-1 flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Terakhir Login</span>
+                </p>
+                <p className="font-semibold text-white">
+                  {selectedUser.last_sign_in_at
+                    ? new Date(selectedUser.last_sign_in_at).toLocaleDateString('id-ID', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })
+                    : 'Belum pernah login'}
+                </p>
+              </div>
+
+              <div className="bg-[#0B132B] p-3.5 rounded-xl border border-slate-800/80">
+                <p className="text-slate-400 mb-1 flex items-center gap-1.5">
+                  <ReceiptText className="w-3.5 h-3.5 text-indigo-400" />
+                  <span>Aktivitas Transaksi</span>
+                </p>
+                <p className="font-semibold text-white">
+                  {selectedUser.total_tx_count ?? 0} Transaksi dicatat
+                </p>
+              </div>
+
+              <div className="bg-[#0B132B] p-3.5 rounded-xl border border-slate-800/80">
+                <p className="text-slate-400 mb-1 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Kuota Ekspor Excel</span>
+                </p>
+                <div className="flex items-center justify-between">
+                  <p className="font-semibold text-white">
+                    {selectedUser.is_premium
+                      ? '♾️ Unlimited'
+                      : `${3 - (selectedUser.export_count || 0)}x sisa bulan ini`}
+                  </p>
+                  {!selectedUser.is_premium && (
+                    <button
+                      onClick={() => handleResetQuota(selectedUser.id)}
+                      disabled={isResettingQuota}
+                      className="px-2 py-1 rounded bg-blue-600 hover:bg-blue-500 text-white font-medium text-[10px] transition flex items-center gap-1"
+                      title="Reset kuota menjadi 3x"
+                    >
+                      <RotateCcw className={`w-3 h-3 ${isResettingQuota ? 'animate-spin' : ''}`} />
+                      <span>Reset</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* User ID Copy Bar */}
+            <div className="bg-[#0B132B] p-3 rounded-xl border border-slate-800 text-xs flex items-center justify-between mb-5">
+              <span className="text-slate-400 truncate max-w-[280px]">
+                UUID: <span className="text-slate-300 font-mono text-[11px]">{selectedUser.id}</span>
+              </span>
+              <button
+                onClick={() => {
+                  navigator.clipboard.writeText(selectedUser.id);
+                  setCopiedUserId(true);
+                  setTimeout(() => setCopiedUserId(false), 2000);
+                }}
+                className="text-xs text-blue-400 hover:text-blue-300 shrink-0 flex items-center gap-1 font-medium"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span>{copiedUserId ? 'Tersalin!' : 'Salin'}</span>
+              </button>
+            </div>
+
+            {/* Action Buttons in Modal */}
+            <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
+              {selectedUser.email.toLowerCase() === 'albars2020@gmail.com' ? (
+                <div className="w-full py-3 rounded-xl bg-slate-800 text-slate-400 font-bold text-center text-xs border border-slate-700">
+                  🔒 Akun Owner Utama (Status PRO Permanen)
+                </div>
+              ) : (
+                <>
+                  <button
+                    onClick={() =>
+                      handleTogglePro(selectedUser.id, selectedUser.is_premium, selectedUser.email)
+                    }
+                    className={`w-full py-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 ${
+                      selectedUser.is_premium
+                        ? 'bg-red-500/15 hover:bg-red-500/25 text-red-400 border border-red-500/40'
+                        : 'bg-[#F59E0B] hover:bg-[#D97706] text-[#0A1128] shadow-md shadow-[#F59E0B]/20'
+                    }`}
+                  >
+                    <Crown className="w-4 h-4" />
+                    <span>
+                      {selectedUser.is_premium ? 'Cabut Lisensi PRO' : 'Aktifkan Menjadi Member PRO'}
+                    </span>
+                  </button>
+
+                  <button
+                    onClick={() => copyWaMessage(selectedUser.name)}
+                    className="w-full sm:w-auto px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition flex items-center justify-center gap-2 shrink-0"
+                    title="Salin template balasan konfirmasi WhatsApp"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>{copiedWa ? 'Tersalin!' : 'Salin Pesan WA'}</span>
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
