@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:albarfin_ai/constants/app_colors.dart';
+import 'package:albarfin_ai/helpers/app_notification.dart';
 import 'package:albarfin_ai/helpers/auth_error_mapper.dart';
 import 'package:albarfin_ai/helpers/password_validator.dart';
 import 'package:albarfin_ai/helpers/responsive_helper.dart';
@@ -90,6 +91,10 @@ class _AuthScreenState extends State<AuthScreen> {
             return;
           }
 
+          AppNotification.showSuccess(
+            context,
+            'Pendaftaran berhasil. Silakan verifikasi email Anda.',
+          );
           final result = await Navigator.of(context).push<VerifyEmailResult>(
             MaterialPageRoute<VerifyEmailResult>(
               builder: (context) => VerifyEmailScreen(email: email),
@@ -99,6 +104,9 @@ class _AuthScreenState extends State<AuthScreen> {
           if (result == VerifyEmailResult.login) {
             _switchToLoginMode();
           }
+        }
+        if (response.session != null) {
+          AppNotification.showSuccess(context, 'Pendaftaran berhasil.');
         }
       } else {
         await auth
@@ -115,19 +123,16 @@ class _AuthScreenState extends State<AuthScreen> {
           _showAlreadyRegisteredMessage();
         } else if (!isRegistering &&
             AuthErrorMapper.isEmailNotConfirmed(error)) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(message),
-              action: SnackBarAction(
-                label: 'Kirim ulang',
-                onPressed: () => _resendVerificationEmail(email),
-              ),
-            ),
+          AppNotification.showAction(
+            context,
+            message: message,
+            actionLabel: 'Kirim ulang',
+            onAction: () {
+              if (mounted) _resendVerificationEmail(email);
+            },
           );
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(message)),
-          );
+          AppNotification.showError(context, message);
         }
       }
     } finally {
@@ -149,10 +154,9 @@ class _AuthScreenState extends State<AuthScreen> {
     final lastResendAt = _lastVerificationResendAt;
     if (lastResendAt != null &&
         DateTime.now().difference(lastResendAt) < const Duration(seconds: 60)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Tunggu beberapa saat sebelum mengirim ulang.'),
-        ),
+      AppNotification.showWarning(
+        context,
+        'Tunggu beberapa saat sebelum mengirim ulang.',
       );
       return;
     }
@@ -165,35 +169,28 @@ class _AuthScreenState extends State<AuthScreen> {
       if (!mounted) return;
 
       _lastVerificationResendAt = DateTime.now();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Email verifikasi dikirim ulang. Cek kotak masuk dan folder spam.',
-          ),
-        ),
+      AppNotification.showSuccess(
+        context,
+        'Email verifikasi dikirim ulang. Cek kotak masuk dan folder spam.',
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AuthErrorMapper.messageFor(error))),
-      );
+      AppNotification.showError(context, AuthErrorMapper.messageFor(error));
     } finally {
       if (mounted) setState(() => _isResending = false);
     }
   }
 
   void _showAlreadyRegisteredMessage() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Email ini sudah terdaftar. Silakan masuk.'),
-        action: SnackBarAction(
-          label: 'Masuk',
-          onPressed: () {
-            if (!mounted) return;
-            _switchToLoginMode();
-          },
-        ),
-      ),
+    AppNotification.showAction(
+      context,
+      message: 'Email ini sudah terdaftar. Silakan masuk.',
+      actionLabel: 'Masuk',
+      type: AppNotificationType.warning,
+      onAction: () {
+        if (!mounted) return;
+        _switchToLoginMode();
+      },
     );
   }
 

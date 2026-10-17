@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:albarfin_ai/helpers/app_notification.dart';
 import 'package:albarfin_ai/helpers/auth_error_mapper.dart';
 
 import 'auth_screen.dart';
@@ -90,23 +91,17 @@ class _AuthGateState extends State<AuthGate> {
     if (_showSplash || _isPasswordRecovery) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _showSplash || _isPasswordRecovery) return;
-      final messenger = ScaffoldMessenger.maybeOf(context);
-      if (messenger == null) return;
-
       if (_showResetSuccessMessage) {
         _showResetSuccessMessage = false;
-        messenger.showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Password berhasil diubah. Silakan masuk dengan password baru.',
-            ),
-          ),
+        AppNotification.showSuccess(
+          context,
+          'Password berhasil diubah. Silakan masuk dengan password baru.',
         );
       }
       final errorMessage = _pendingAuthErrorMessage;
       if (errorMessage != null) {
         _pendingAuthErrorMessage = null;
-        messenger.showSnackBar(SnackBar(content: Text(errorMessage)));
+        AppNotification.showInfo(context, errorMessage);
       }
     });
   }

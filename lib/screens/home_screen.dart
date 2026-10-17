@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:albarfin_ai/constants/support_contact.dart';
+import 'package:albarfin_ai/helpers/app_notification.dart';
 import 'package:albarfin_ai/helpers/auth_error_mapper.dart';
 import 'package:albarfin_ai/helpers/data_error_mapper.dart';
 import 'package:albarfin_ai/helpers/date_formatter.dart';
@@ -113,12 +114,9 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (error) {
       if (mounted && requestGeneration == _fetchGeneration) {
         final message = DataErrorMapper.messageFor(error);
+        AppNotification.showError(context, message);
         if (_transactions.isEmpty) {
           setState(() => _loadError = message);
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(message)),
-          );
         }
       }
     } finally {
@@ -131,10 +129,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _exportData() async {
     if (_transactions.isEmpty) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Tidak ada data transaksi untuk diexport'),
-          ),
+        AppNotification.showWarning(
+          context,
+          'Tidak ada data transaksi untuk diexport',
         );
       }
       return;
@@ -146,15 +143,14 @@ class _HomeScreenState extends State<HomeScreen> {
         _selectedMonth,
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Laporan Excel dibagikan: $path')),
+        AppNotification.showSuccess(
+          context,
+          'Laporan Excel dibagikan: $path',
         );
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(DataErrorMapper.messageFor(error))),
-        );
+        AppNotification.showError(context, DataErrorMapper.messageFor(error));
       }
     }
   }
@@ -233,9 +229,7 @@ class _HomeScreenState extends State<HomeScreen> {
       await _supabase.auth.signOut(scope: SignOutScope.local);
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AuthErrorMapper.messageFor(error))),
-        );
+        AppNotification.showError(context, AuthErrorMapper.messageFor(error));
       }
     } finally {
       if (mounted) setState(() => _isSigningOut = false);
@@ -453,17 +447,15 @@ class _HomeScreenState extends State<HomeScreen> {
     await _fetchTransactions();
     if (!mounted || result is! TransactionDeleteResult) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Transaksi dihapus'),
-        duration: const Duration(seconds: 6),
-        action: SnackBarAction(
-          label: 'Urungkan',
-          onPressed: () {
-            if (mounted) _undoDeletedTransaction(result.transaction);
-          },
-        ),
-      ),
+    AppNotification.showAction(
+      context,
+      message: 'Transaksi dihapus',
+      actionLabel: 'Urungkan',
+      type: AppNotificationType.success,
+      duration: const Duration(seconds: 6),
+      onAction: () {
+        if (mounted) _undoDeletedTransaction(result.transaction);
+      },
     );
   }
 
@@ -478,9 +470,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted) await _fetchTransactions();
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(DataErrorMapper.messageFor(error))),
-        );
+        AppNotification.showError(context, DataErrorMapper.messageFor(error));
       }
     }
   }
@@ -1010,7 +1000,6 @@ class _HomeScreenState extends State<HomeScreen> {
     BuildContext context,
     String currentName,
   ) async {
-    final messenger = ScaffoldMessenger.of(context);
     final formKey = GlobalKey<FormState>();
     final nameController = TextEditingController(text: currentName);
     var isSubmitting = false;
@@ -1115,18 +1104,15 @@ class _HomeScreenState extends State<HomeScreen> {
                               }
                               if (!mounted) return;
                               setState(() {});
-                              messenger.showSnackBar(
-                                const SnackBar(
-                                  content: Text('Nama berhasil diperbarui.'),
-                                ),
+                              AppNotification.showSuccess(
+                                this.context,
+                                'Nama berhasil diperbarui.',
                               );
                             } catch (error) {
                               if (!mounted) return;
-                              messenger.showSnackBar(
-                                SnackBar(
-                                  content:
-                                      Text(AuthErrorMapper.messageFor(error)),
-                                ),
+                              AppNotification.showError(
+                                this.context,
+                                AuthErrorMapper.messageFor(error),
                               );
                             } finally {
                               if (dialogContext.mounted) {
@@ -1173,7 +1159,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _showChangePasswordDialog(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
     final formKey = GlobalKey<FormState>();
     final newPasswordController = TextEditingController();
     final confirmPasswordController = TextEditingController();
@@ -1341,19 +1326,15 @@ class _HomeScreenState extends State<HomeScreen> {
                                 Navigator.pop(dialogContext);
                               }
                               if (!mounted) return;
-                              messenger.showSnackBar(
-                                const SnackBar(
-                                  content:
-                                      Text('Kata sandi berhasil diperbarui.'),
-                                ),
+                              AppNotification.showSuccess(
+                                this.context,
+                                'Kata sandi berhasil diubah.',
                               );
                             } catch (error) {
                               if (!mounted) return;
-                              messenger.showSnackBar(
-                                SnackBar(
-                                  content:
-                                      Text(AuthErrorMapper.messageFor(error)),
-                                ),
+                              AppNotification.showError(
+                                this.context,
+                                AuthErrorMapper.messageFor(error),
                               );
                             } finally {
                               if (dialogContext.mounted) {
@@ -1401,7 +1382,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _contactCustomerService() async {
-    final messenger = ScaffoldMessenger.of(context);
     final message = SupportContact.messageFor(DateTime.now());
     final encoded = Uri.encodeComponent(message);
     final url = Uri.parse(
@@ -1413,18 +1393,16 @@ class _HomeScreenState extends State<HomeScreen> {
         mode: LaunchMode.externalApplication,
       );
       if (!launched && mounted) {
-        messenger.showSnackBar(
-          const SnackBar(
-            content: Text('Tidak dapat membuka WhatsApp.'),
-          ),
+        AppNotification.showError(
+          context,
+          'Tidak dapat membuka WhatsApp.',
         );
       }
-    } catch (error) {
+    } catch (_) {
       if (mounted) {
-        messenger.showSnackBar(
-          const SnackBar(
-            content: Text('Gagal membuka WhatsApp. Silakan coba lagi.'),
-          ),
+        AppNotification.showError(
+          context,
+          'Gagal membuka WhatsApp. Silakan coba lagi.',
         );
       }
     }

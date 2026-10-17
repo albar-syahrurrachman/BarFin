@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../helpers/date_formatter.dart';
+import '../helpers/app_notification.dart';
 import '../helpers/data_error_mapper.dart';
 import '../helpers/responsive_helper.dart';
 import '../helpers/rupiah_input_formatter.dart';
@@ -176,9 +177,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     final supabase = Supabase.instance.client;
     final user = supabase.auth.currentUser;
     if (user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Sesi berakhir. Silakan masuk lagi.')),
-      );
+      AppNotification.showError(context, 'Sesi berakhir. Silakan masuk lagi.');
       return;
     }
     final amount = RupiahInputFormatter.parse(_amountController.text);
@@ -187,10 +186,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     final note = _descriptionController.text.trim();
     final transactionDate = _transactionDate;
     if (amount == null || categoryId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Pilih kategori dan periksa kembali nominal.'),
-        ),
+      AppNotification.showError(
+        context,
+        'Pilih kategori dan periksa kembali nominal.',
       );
       return;
     }
@@ -218,12 +216,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         final transactionId = widget.existing!['id']?.toString();
         if (transactionId == null || transactionId.isEmpty) {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'Transaksi tidak ditemukan. Muat ulang daftar.',
-                ),
-              ),
+            AppNotification.showError(
+              context,
+              'Transaksi tidak ditemukan. Muat ulang daftar.',
             );
           }
           return;
@@ -243,12 +238,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             .timeout(const Duration(seconds: 20));
         if (updatedRows.isEmpty) {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'Transaksi tidak ditemukan. Muat ulang daftar.',
-                ),
-              ),
+            AppNotification.showError(
+              context,
+              'Transaksi tidak ditemukan. Muat ulang daftar.',
             );
           }
           return;
@@ -261,9 +253,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(DataErrorMapper.messageFor(error))),
-        );
+        AppNotification.showError(context, DataErrorMapper.messageFor(error));
       }
     } finally {
       if (mounted) {
@@ -424,17 +414,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     final supabase = Supabase.instance.client;
     final user = supabase.auth.currentUser;
     if (user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Sesi berakhir. Silakan masuk lagi.')),
-      );
+      AppNotification.showError(context, 'Sesi berakhir. Silakan masuk lagi.');
       return;
     }
     final transactionId = widget.existing!['id']?.toString();
     if (transactionId == null || transactionId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Transaksi tidak ditemukan. Muat ulang daftar.'),
-        ),
+      AppNotification.showError(
+        context,
+        'Transaksi tidak ditemukan. Muat ulang daftar.',
       );
       return;
     }
@@ -453,10 +440,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
       if (deletedRows.isEmpty) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Transaksi tidak ditemukan. Muat ulang daftar.'),
-            ),
+          AppNotification.showError(
+            context,
+            'Transaksi tidak ditemukan. Muat ulang daftar.',
           );
         }
         return;
@@ -467,9 +453,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(DataErrorMapper.messageFor(error))),
-        );
+        AppNotification.showError(context, DataErrorMapper.messageFor(error));
       }
     } finally {
       if (mounted) setState(() => _isDeleting = false);

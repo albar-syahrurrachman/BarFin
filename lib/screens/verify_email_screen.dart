@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../constants/app_colors.dart';
+import '../helpers/app_notification.dart';
 import '../helpers/auth_error_mapper.dart';
 import '../helpers/responsive_helper.dart';
 
@@ -72,15 +73,13 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
 
       if (!mounted) return;
       _restartCountdown();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Email verifikasi berhasil dikirim ulang.')),
+      AppNotification.showSuccess(
+        context,
+        'Email verifikasi berhasil dikirim ulang.',
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AuthErrorMapper.messageFor(error))),
-      );
+      AppNotification.showError(context, AuthErrorMapper.messageFor(error));
     } finally {
       if (mounted) setState(() => _isResending = false);
     }

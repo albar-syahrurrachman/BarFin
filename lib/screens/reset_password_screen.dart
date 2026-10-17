@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../constants/app_colors.dart';
+import '../helpers/app_notification.dart';
 import '../helpers/auth_error_mapper.dart';
 import '../helpers/password_validator.dart';
 import '../helpers/responsive_helper.dart';
@@ -68,9 +69,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AuthErrorMapper.messageFor(error))),
-      );
+      AppNotification.showError(context, AuthErrorMapper.messageFor(error));
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -88,9 +87,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AuthErrorMapper.messageFor(error))),
-      );
+      AppNotification.showError(context, AuthErrorMapper.messageFor(error));
     } finally {
       if (mounted) setState(() => _isCancelling = false);
     }

@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../constants/app_colors.dart';
 import '../constants/support_contact.dart';
+import '../helpers/app_notification.dart';
 import '../helpers/responsive_helper.dart';
 
 class CsFloatingButton extends StatefulWidget {
@@ -118,12 +119,9 @@ class _CsFloatingButtonState extends State<CsFloatingButton>
 
   void _showLaunchFailure() {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Tidak dapat membuka WhatsApp. Pastikan aplikasi WhatsApp sudah terpasang.',
-        ),
-      ),
+    AppNotification.showError(
+      context,
+      'Tidak dapat membuka WhatsApp. Pastikan aplikasi WhatsApp sudah terpasang.',
     );
   }
 

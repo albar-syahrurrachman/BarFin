@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'helpers/app_notification.dart';
 import 'screens/auth_gate.dart';
 
 void main() async {
@@ -34,6 +35,7 @@ class AlbarFinApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: AppNotification.navigatorKey,
       title: 'BarFin',
       debugShowCheckedModeBanner: false,
       locale: const Locale('id'),

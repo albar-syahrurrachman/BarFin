@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:albarfin_ai/constants/auth_links.dart';
+import 'package:albarfin_ai/helpers/app_notification.dart';
 import 'package:albarfin_ai/helpers/auth_error_mapper.dart';
 import 'package:albarfin_ai/helpers/responsive_helper.dart';
 
@@ -41,10 +42,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Future<void> _sendResetEmail({bool isResend = false}) async {
     if (_isSending) return;
     if (isResend && _resendSecondsRemaining > 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Tunggu beberapa saat sebelum mengirim ulang.'),
-        ),
+      AppNotification.showWarning(
+        context,
+        'Tunggu beberapa saat sebelum mengirim ulang.',
       );
       return;
     }
@@ -68,20 +68,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       );
       setState(() => _emailSent = true);
       _startResendCountdown();
-      if (isResend) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Jika $email terdaftar, tautan reset akan segera dikirim.',
-            ),
-          ),
-        );
-      }
+      AppNotification.showSuccess(
+        context,
+        'Jika email terdaftar, instruksi reset akan segera dikirim.',
+      );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AuthErrorMapper.messageFor(error))),
-      );
+      AppNotification.showError(context, AuthErrorMapper.messageFor(error));
     } finally {
       if (mounted) setState(() => _isSending = false);
     }
