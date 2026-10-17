@@ -13,6 +13,7 @@ import 'package:albarfin_ai/helpers/password_validator.dart';
 import 'package:albarfin_ai/helpers/responsive_helper.dart';
 
 import '../services/excel_service.dart';
+import '../widgets/category_icon.dart';
 import 'add_transaction_screen.dart';
 import 'crop_avatar_screen.dart';
 
@@ -289,12 +290,6 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted && saved == true) await _fetchTransactions();
   }
 
-  String _formatDate(dynamic value) {
-    final date = DateFormatter.parseDate(value?.toString());
-    if (date == null) return 'Tanggal tidak tersedia';
-    return DateFormatter.formatShort(date);
-  }
-
   List<_DailyTransactionGroup> _groupTransactionsByDay() {
     final groups = <String, _DailyTransactionGroup>{};
     for (final transaction in _transactions) {
@@ -477,16 +472,6 @@ class _HomeScreenState extends State<HomeScreen> {
         AppNotification.showError(context, DataErrorMapper.messageFor(error));
       }
     }
-  }
-
-  IconData _categoryIcon(String category) {
-    final normalized = category.toLowerCase();
-    if (normalized.contains('makanan')) return Icons.restaurant;
-    if (normalized.contains('transportasi')) return Icons.directions_car;
-    if (normalized.contains('belanja')) return Icons.shopping_bag;
-    if (normalized.contains('tagihan')) return Icons.receipt_long;
-    if (normalized.contains('hiburan')) return Icons.movie;
-    return Icons.category;
   }
 
   Color _categoryColor(String category) {
@@ -725,10 +710,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     color: categoryColor.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Icon(
-                    _categoryIcon(category),
-                    color: categoryColor,
-                    size: ResponsiveHelper.sp(context, 21),
+                  child: Center(
+                    child: CategoryIcon(
+                      category: category,
+                      color: categoryColor,
+                      size: ResponsiveHelper.sp(context, 21),
+                    ),
                   ),
                 ),
                 SizedBox(width: ResponsiveHelper.wp(context, 3.2)),
@@ -751,12 +738,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       SizedBox(height: ResponsiveHelper.hp(context, 0.5)),
                       Text(
-                        '$category  ·  ${_formatDate(transaction['transaction_date'])}',
+                        category,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: const Color(0xFF788397),
                           fontSize: ResponsiveHelper.sp(context, 12),
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ],

@@ -7,6 +7,7 @@ import '../helpers/data_error_mapper.dart';
 import '../helpers/responsive_helper.dart';
 import '../helpers/rupiah_input_formatter.dart';
 import '../helpers/transaction_category_filter.dart';
+import '../widgets/category_icon.dart';
 
 class TransactionDeleteResult {
   const TransactionDeleteResult(this.transaction);
@@ -460,37 +461,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     }
   }
 
-  IconData _categoryIcon(String? name) {
-    switch (name) {
-      case 'directions_car':
-        return Icons.directions_car;
-      case 'fastfood':
-        return Icons.fastfood;
-      case 'attach_money':
-        return Icons.attach_money;
-      case 'movie':
-        return Icons.movie;
-      case 'local_hospital':
-        return Icons.local_hospital;
-      case 'school':
-        return Icons.school;
-      case 'card_giftcard':
-        return Icons.card_giftcard;
-      case 'trending_up':
-        return Icons.trending_up;
-      case 'redeem':
-        return Icons.redeem;
-      case 'more_horiz':
-        return Icons.more_horiz;
-      case 'receipt':
-        return Icons.receipt;
-      case 'shopping_cart':
-        return Icons.shopping_cart;
-      default:
-        return Icons.category_outlined;
-    }
-  }
-
   Widget _categoryField(BuildContext context) {
     if (_isLoadingCategories) {
       return InputDecorator(
@@ -552,8 +522,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               value: category['id']?.toString(),
               child: Row(
                 children: [
-                  Icon(
-                    _categoryIcon(category['icon']?.toString()),
+                  CategoryIcon(
+                    category: category['name']?.toString() ?? '',
                     size: ResponsiveHelper.sp(context, 20),
                   ),
                   SizedBox(width: ResponsiveHelper.wp(context, 2.5)),
