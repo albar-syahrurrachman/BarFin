@@ -18,6 +18,7 @@ import 'about_screen.dart';
 import 'add_transaction_screen.dart';
 import 'crop_avatar_screen.dart';
 import 'privacy_policy_screen.dart';
+import 'premium_screen.dart';
 import 'terms_license_screen.dart';
 
 const _royalBlue = Color(0xFF3B82F6);
@@ -1685,6 +1686,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final initial = name.isNotEmpty ? name.substring(0, 1).toUpperCase() : '?';
     final avatarUrl = user?.userMetadata?['avatar_url']?.toString().trim();
     final hasAvatar = avatarUrl != null && avatarUrl.isNotEmpty;
+    final isPremium = user?.userMetadata?['is_premium'] == true;
 
     return Center(
       child: ConstrainedBox(
@@ -1832,15 +1834,49 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                name,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: const Color(0xFF202A3B),
-                                  fontSize: ResponsiveHelper.sp(context, 17),
-                                  fontWeight: FontWeight.w700,
-                                ),
+                              Wrap(
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: ResponsiveHelper.wp(context, 1.5),
+                                runSpacing: ResponsiveHelper.hp(context, 0.4),
+                                children: [
+                                  Text(
+                                    name,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: const Color(0xFF202A3B),
+                                      fontSize:
+                                          ResponsiveHelper.sp(context, 17),
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  if (isPremium)
+                                    Container(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal:
+                                            ResponsiveHelper.wp(context, 2),
+                                        vertical:
+                                            ResponsiveHelper.hp(context, 0.35),
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFFF7E6),
+                                        borderRadius: BorderRadius.circular(20),
+                                        border: Border.all(
+                                          color: const Color(0xFFF59E0B)
+                                              .withValues(alpha: 0.45),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        '👑 PRO',
+                                        style: TextStyle(
+                                          color: const Color(0xFFB45309),
+                                          fontSize:
+                                              ResponsiveHelper.sp(context, 10),
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                ],
                               ),
                               SizedBox(
                                   height: ResponsiveHelper.hp(context, 0.8)),
@@ -1911,6 +1947,103 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                       ],
+                    ),
+                  ),
+
+                  SizedBox(height: ResponsiveHelper.hp(context, 2.5)),
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () async {
+                        await Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const PremiumScreen(),
+                          ),
+                        );
+                        if (mounted) setState(() {});
+                      },
+                      borderRadius: BorderRadius.circular(
+                        ResponsiveHelper.sp(context, 16),
+                      ),
+                      child: Container(
+                        padding:
+                            EdgeInsets.all(ResponsiveHelper.wp(context, 4)),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF1E293B), Color(0xFF0F172A)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(
+                            ResponsiveHelper.sp(context, 16),
+                          ),
+                          border: Border.all(
+                            color:
+                                const Color(0xFFF59E0B).withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: ResponsiveHelper.wp(context, 13),
+                              height: ResponsiveHelper.wp(context, 13),
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
+                                maxWidth: 60,
+                                maxHeight: 60,
+                              ),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: const Color(0xFFF59E0B)
+                                    .withValues(alpha: 0.15),
+                              ),
+                              child: Icon(
+                                Icons.workspace_premium_rounded,
+                                color: const Color(0xFFF59E0B),
+                                size: ResponsiveHelper.sp(context, 27),
+                              ),
+                            ),
+                            SizedBox(width: ResponsiveHelper.wp(context, 3.5)),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'BarFin Premium',
+                                    style: TextStyle(
+                                      color: const Color(0xFFF59E0B),
+                                      fontSize:
+                                          ResponsiveHelper.sp(context, 15),
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  SizedBox(
+                                    height: ResponsiveHelper.hp(context, 0.4),
+                                  ),
+                                  Text(
+                                    isPremium
+                                        ? 'Status Akun: PRO Member Aktif'
+                                        : 'Buka semua fitur eksklusif selamanya',
+                                    style: TextStyle(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.78),
+                                      fontSize:
+                                          ResponsiveHelper.sp(context, 11),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            SizedBox(width: ResponsiveHelper.wp(context, 2)),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              color: const Color(0xFFF59E0B),
+                              size: ResponsiveHelper.sp(context, 24),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
 

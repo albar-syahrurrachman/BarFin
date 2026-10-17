@@ -68,7 +68,9 @@ class CategoryIcon extends StatelessWidget {
     if (normalized.contains('gaji')) return Icons.payments_outlined;
     if (normalized.contains('bonus')) return Icons.card_giftcard;
     if (normalized.contains('invest')) return Icons.trending_up;
-    if (normalized.contains('kesehatan')) return Icons.medical_services_outlined;
+    if (normalized.contains('kesehatan')) {
+      return Icons.medical_services_outlined;
+    }
     if (normalized.contains('pendidikan')) return Icons.school_outlined;
     return Icons.grid_view_rounded;
   }
