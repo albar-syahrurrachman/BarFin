@@ -900,66 +900,45 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               if (_isLoading)
-                SliverFillRemaining(
+                const SliverFillRemaining(
                   hasScrollBody: false,
-                  child: Column(
-                    children: [
-                      const Expanded(
-                        child: Center(child: CircularProgressIndicator()),
-                      ),
-                      _copyrightFooter(context),
-                    ],
-                  ),
+                  child: Center(child: CircularProgressIndicator()),
                 )
               else if (_transactions.isEmpty && _loadError != null)
                 SliverFillRemaining(
                   hasScrollBody: false,
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: Center(
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: ResponsiveHelper.wp(context, 6),
-                            ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  _loadError!,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: const Color(0xFF4B5565),
-                                    fontSize: ResponsiveHelper.sp(context, 14),
-                                  ),
-                                ),
-                                SizedBox(
-                                  height: ResponsiveHelper.hp(context, 1.5),
-                                ),
-                                FilledButton(
-                                  onPressed: _fetchTransactions,
-                                  child: const Text('Coba lagi'),
-                                ),
-                              ],
+                  child: Center(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: ResponsiveHelper.wp(context, 6),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _loadError!,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: const Color(0xFF4B5565),
+                              fontSize: ResponsiveHelper.sp(context, 14),
                             ),
                           ),
-                        ),
+                          SizedBox(height: ResponsiveHelper.hp(context, 1.5)),
+                          FilledButton(
+                            onPressed: _fetchTransactions,
+                            child: const Text('Coba lagi'),
+                          ),
+                        ],
                       ),
-                      _copyrightFooter(context),
-                    ],
+                    ),
                   ),
                 )
               else if (_transactions.isEmpty)
                 SliverFillRemaining(
                   hasScrollBody: false,
-                  child: Column(
-                    children: [
-                      Expanded(child: Center(child: _emptyState(context))),
-                      _copyrightFooter(context),
-                    ],
-                  ),
+                  child: Center(child: _emptyState(context)),
                 )
-              else ...[
+              else
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(
                     ResponsiveHelper.wp(context, 4.8),
@@ -975,14 +954,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Align(
-                    alignment: Alignment.bottomCenter,
-                    child: _copyrightFooter(context),
-                  ),
-                ),
-              ],
             ],
           ),
         ),
