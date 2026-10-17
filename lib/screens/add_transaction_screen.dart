@@ -559,15 +559,15 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             style: TextStyle(
               fontSize: ResponsiveHelper.sp(context, 18),
               fontWeight: FontWeight.w700,
-              color: const Color(0xFF202A3B),
+              color: Colors.white,
             ),
           ),
           centerTitle: false,
           titleSpacing: ResponsiveHelper.wp(context, 1),
           elevation: 0,
           scrolledUnderElevation: 0,
-          backgroundColor: const Color(0xFFF8FAFC),
-          foregroundColor: const Color(0xFF202A3B),
+          backgroundColor: const Color(0xFF3B82F6),
+          foregroundColor: Colors.white,
         ),
         body: Form(
           key: _formKey,

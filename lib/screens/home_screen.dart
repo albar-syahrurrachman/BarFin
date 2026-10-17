@@ -1558,341 +1558,262 @@ class _HomeScreenState extends State<HomeScreen> {
     final avatarUrl = user?.userMetadata?['avatar_url']?.toString().trim();
     final hasAvatar = avatarUrl != null && avatarUrl.isNotEmpty;
 
-    return SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: ResponsiveHelper.maxContentWidth(context),
-          ),
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(
-              ResponsiveHelper.wp(context, 5.3),
-              ResponsiveHelper.hp(context, 3.25),
-              ResponsiveHelper.wp(context, 5.3),
-              ResponsiveHelper.hp(context, 4),
-            ),
-            children: [
-              Text(
-                'Profil',
-                style: TextStyle(
-                  color: const Color(0xFF202A3B),
-                  fontSize: ResponsiveHelper.sp(context, 24),
-                  fontWeight: FontWeight.w700,
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: ResponsiveHelper.maxContentWidth(context),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.fromLTRB(
+                ResponsiveHelper.wp(context, 5.3),
+                ResponsiveHelper.statusBarHeight(context) +
+                    ResponsiveHelper.hp(context, 2),
+                ResponsiveHelper.wp(context, 5.3),
+                ResponsiveHelper.hp(context, 3),
+              ),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [_royalBlue, _electricIndigo],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(24),
                 ),
               ),
-              SizedBox(height: ResponsiveHelper.hp(context, 0.6)),
-              Text(
-                'Informasi akun BarFin kamu',
-                style: TextStyle(
-                  color: const Color(0xFF788397),
-                  fontSize: ResponsiveHelper.sp(context, 14),
-                ),
-              ),
-              SizedBox(height: ResponsiveHelper.hp(context, 2.75)),
-
-              // Card 1: Identitas Pengguna
-              Container(
-                padding: EdgeInsets.all(ResponsiveHelper.wp(context, 5.3)),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(
-                    ResponsiveHelper.sp(context, 16),
-                  ),
-                  border: Border.all(
-                    color: const Color(0xFFE8EDF5),
-                    width: ResponsiveHelper.sp(context, 1),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF1E3A8A).withValues(alpha: 0.06),
-                      blurRadius: ResponsiveHelper.sp(context, 18),
-                      offset: Offset(0, ResponsiveHelper.hp(context, 0.9)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Profil',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: ResponsiveHelper.sp(context, 24),
+                      fontWeight: FontWeight.w700,
                     ),
-                  ],
+                  ),
+                  SizedBox(height: ResponsiveHelper.hp(context, 0.6)),
+                  Text(
+                    'Informasi akun BarFin kamu',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.8),
+                      fontSize: ResponsiveHelper.sp(context, 14),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  ResponsiveHelper.wp(context, 5.3),
+                  ResponsiveHelper.hp(context, 2.75),
+                  ResponsiveHelper.wp(context, 5.3),
+                  ResponsiveHelper.hp(context, 4),
                 ),
-                child: Row(
-                  children: [
-                    Semantics(
-                      button: true,
-                      label: 'Ubah foto profil',
-                      child: InkWell(
-                        onTap: () => _showAvatarOptions(hasAvatar),
-                        customBorder: const CircleBorder(),
-                        child: SizedBox.square(
-                          dimension: ResponsiveHelper.wp(context, 16.5)
-                              .clamp(60.0, 76.0)
-                              .toDouble(),
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              Positioned.fill(
-                                child: Container(
-                                  decoration: const BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    gradient: LinearGradient(
-                                      colors: [_royalBlue, _electricIndigo],
+                children: [
+                  // Card 1: Identitas Pengguna
+                  Container(
+                    padding: EdgeInsets.all(ResponsiveHelper.wp(context, 5.3)),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(
+                        ResponsiveHelper.sp(context, 16),
+                      ),
+                      border: Border.all(
+                        color: const Color(0xFFE8EDF5),
+                        width: ResponsiveHelper.sp(context, 1),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF1E3A8A).withValues(alpha: 0.06),
+                          blurRadius: ResponsiveHelper.sp(context, 18),
+                          offset: Offset(0, ResponsiveHelper.hp(context, 0.9)),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        Semantics(
+                          button: true,
+                          label: 'Ubah foto profil',
+                          child: InkWell(
+                            onTap: () => _showAvatarOptions(hasAvatar),
+                            customBorder: const CircleBorder(),
+                            child: SizedBox.square(
+                              dimension: ResponsiveHelper.wp(context, 16.5)
+                                  .clamp(60.0, 76.0)
+                                  .toDouble(),
+                              child: Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  Positioned.fill(
+                                    child: Container(
+                                      decoration: const BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        gradient: LinearGradient(
+                                          colors: [_royalBlue, _electricIndigo],
+                                        ),
+                                      ),
+                                      child: ClipOval(
+                                        child: hasAvatar
+                                            ? Image.network(
+                                                avatarUrl,
+                                                fit: BoxFit.cover,
+                                                errorBuilder: (_, __, ___) =>
+                                                    _avatarInitial(
+                                                        initial, context),
+                                              )
+                                            : _avatarInitial(initial, context),
+                                      ),
                                     ),
                                   ),
-                                  child: ClipOval(
-                                    child: hasAvatar
-                                        ? Image.network(
-                                            avatarUrl,
-                                            fit: BoxFit.cover,
-                                            errorBuilder: (_, __, ___) =>
-                                                _avatarInitial(
-                                                    initial, context),
-                                          )
-                                        : _avatarInitial(initial, context),
+                                  Positioned(
+                                    right: -2,
+                                    bottom: -2,
+                                    child: Container(
+                                      width: ResponsiveHelper.wp(context, 7),
+                                      height: ResponsiveHelper.wp(context, 7),
+                                      decoration: BoxDecoration(
+                                        color: _royalBlue,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: Colors.white,
+                                          width: 2,
+                                        ),
+                                      ),
+                                      child: Icon(
+                                        Icons.camera_alt_rounded,
+                                        size: ResponsiveHelper.sp(context, 13),
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        SizedBox(width: ResponsiveHelper.wp(context, 4.3)),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                name,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: const Color(0xFF202A3B),
+                                  fontSize: ResponsiveHelper.sp(context, 17),
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              SizedBox(height: ResponsiveHelper.hp(context, 0.8)),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: Material(
+                                  color: Colors.transparent,
+                                  child: InkWell(
+                                    onTap: () => _showEditNameDialog(context, name),
+                                    borderRadius: BorderRadius.circular(
+                                      ResponsiveHelper.sp(context, 8),
+                                    ),
+                                    child: Container(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: ResponsiveHelper.wp(context, 2),
+                                        vertical: ResponsiveHelper.hp(context, 0.4),
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: _royalBlue.withValues(alpha: 0.08),
+                                        borderRadius: BorderRadius.circular(
+                                          ResponsiveHelper.sp(context, 6),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.edit_outlined,
+                                            size: ResponsiveHelper.sp(context, 13),
+                                            color: _royalBlue,
+                                          ),
+                                          SizedBox(
+                                            width: ResponsiveHelper.wp(context, 1),
+                                          ),
+                                          Text(
+                                            'Ubah Nama',
+                                            style: TextStyle(
+                                              color: _royalBlue,
+                                              fontSize:
+                                                  ResponsiveHelper.sp(context, 11),
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
-                              Positioned(
-                                right: -2,
-                                bottom: -2,
-                                child: Container(
-                                  width: ResponsiveHelper.wp(context, 7),
-                                  height: ResponsiveHelper.wp(context, 7),
-                                  decoration: BoxDecoration(
-                                    color: _royalBlue,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: Colors.white,
-                                      width: 2,
-                                    ),
-                                  ),
-                                  child: Icon(
-                                    Icons.camera_alt_rounded,
-                                    size: ResponsiveHelper.sp(context, 13),
-                                    color: Colors.white,
-                                  ),
+                              SizedBox(height: ResponsiveHelper.hp(context, 0.6)),
+                              Text(
+                                user?.email ?? 'Email tidak tersedia',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: const Color(0xFF788397),
+                                  fontSize: ResponsiveHelper.sp(context, 13),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      ),
+                      ],
                     ),
-                    SizedBox(width: ResponsiveHelper.wp(context, 4.3)),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            name,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: const Color(0xFF202A3B),
-                              fontSize: ResponsiveHelper.sp(context, 17),
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          SizedBox(height: ResponsiveHelper.hp(context, 0.8)),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                onTap: () => _showEditNameDialog(context, name),
-                                borderRadius: BorderRadius.circular(
-                                  ResponsiveHelper.sp(context, 8),
-                                ),
-                                child: Container(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: ResponsiveHelper.wp(context, 2),
-                                    vertical: ResponsiveHelper.hp(context, 0.4),
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: _royalBlue.withValues(alpha: 0.08),
-                                    borderRadius: BorderRadius.circular(
-                                      ResponsiveHelper.sp(context, 6),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.edit_outlined,
-                                        size: ResponsiveHelper.sp(context, 13),
-                                        color: _royalBlue,
-                                      ),
-                                      SizedBox(
-                                        width: ResponsiveHelper.wp(context, 1),
-                                      ),
-                                      Text(
-                                        'Ubah Nama',
-                                        style: TextStyle(
-                                          color: _royalBlue,
-                                          fontSize:
-                                              ResponsiveHelper.sp(context, 11),
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          SizedBox(height: ResponsiveHelper.hp(context, 0.6)),
-                          Text(
-                            user?.email ?? 'Email tidak tersedia',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: const Color(0xFF788397),
-                              fontSize: ResponsiveHelper.sp(context, 13),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+                  ),
 
-              // Card 2: Keamanan Akun
-              SizedBox(height: ResponsiveHelper.hp(context, 3)),
-              Text(
-                'KEAMANAN',
-                style: TextStyle(
-                  color: const Color(0xFF788397),
-                  fontSize: ResponsiveHelper.sp(context, 11),
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.5,
-                ),
-              ),
-              SizedBox(height: ResponsiveHelper.hp(context, 1.2)),
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(
-                    ResponsiveHelper.sp(context, 16),
-                  ),
-                  border: Border.all(
-                    color: const Color(0xFFE8EDF5),
-                    width: ResponsiveHelper.sp(context, 1),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF1E3A8A).withValues(alpha: 0.04),
-                      blurRadius: ResponsiveHelper.sp(context, 12),
-                      offset: Offset(0, ResponsiveHelper.hp(context, 0.5)),
+                  // Card 2: Keamanan Akun
+                  SizedBox(height: ResponsiveHelper.hp(context, 3)),
+                  Text(
+                    'KEAMANAN',
+                    style: TextStyle(
+                      color: const Color(0xFF788397),
+                      fontSize: ResponsiveHelper.sp(context, 11),
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.5,
                     ),
-                  ],
-                ),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(
-                      ResponsiveHelper.sp(context, 16),
-                    ),
-                    onTap: () => _showChangePasswordDialog(context),
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: ResponsiveHelper.wp(context, 4.3),
-                        vertical: ResponsiveHelper.hp(context, 1.8),
+                  ),
+                  SizedBox(height: ResponsiveHelper.hp(context, 1.2)),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(
+                        ResponsiveHelper.sp(context, 16),
                       ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: ResponsiveHelper.wp(context, 10)
-                                .clamp(36.0, 44.0)
-                                .toDouble(),
-                            height: ResponsiveHelper.wp(context, 10)
-                                .clamp(36.0, 44.0)
-                                .toDouble(),
-                            decoration: BoxDecoration(
-                              color: _royalBlue.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(
-                                ResponsiveHelper.sp(context, 10),
-                              ),
-                            ),
-                            child: Icon(
-                              Icons.lock_outline,
-                              color: _royalBlue,
-                              size: ResponsiveHelper.sp(context, 20),
-                            ),
-                          ),
-                          SizedBox(width: ResponsiveHelper.wp(context, 3.5)),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Ubah Kata Sandi',
-                                  style: TextStyle(
-                                    color: const Color(0xFF202A3B),
-                                    fontSize: ResponsiveHelper.sp(context, 14),
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                SizedBox(
-                                  height: ResponsiveHelper.hp(context, 0.3),
-                                ),
-                                Text(
-                                  'Perbarui kata sandi akunmu',
-                                  style: TextStyle(
-                                    color: const Color(0xFF788397),
-                                    fontSize: ResponsiveHelper.sp(context, 12),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Icon(
-                            Icons.chevron_right,
-                            color: const Color(0xFF94A3B8),
-                            size: ResponsiveHelper.sp(context, 20),
-                          ),
-                        ],
+                      border: Border.all(
+                        color: const Color(0xFFE8EDF5),
+                        width: ResponsiveHelper.sp(context, 1),
                       ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF1E3A8A).withValues(alpha: 0.04),
+                          blurRadius: ResponsiveHelper.sp(context, 12),
+                          offset: Offset(0, ResponsiveHelper.hp(context, 0.5)),
+                        ),
+                      ],
                     ),
-                  ),
-                ),
-              ),
-
-              // Card 3: Bantuan & Informasi
-              SizedBox(height: ResponsiveHelper.hp(context, 3)),
-              Text(
-                'BANTUAN & INFORMASI',
-                style: TextStyle(
-                  color: const Color(0xFF788397),
-                  fontSize: ResponsiveHelper.sp(context, 11),
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.5,
-                ),
-              ),
-              SizedBox(height: ResponsiveHelper.hp(context, 1.2)),
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(
-                    ResponsiveHelper.sp(context, 16),
-                  ),
-                  border: Border.all(
-                    color: const Color(0xFFE8EDF5),
-                    width: ResponsiveHelper.sp(context, 1),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF1E3A8A).withValues(alpha: 0.04),
-                      blurRadius: ResponsiveHelper.sp(context, 12),
-                      offset: Offset(0, ResponsiveHelper.hp(context, 0.5)),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  children: [
-                    Material(
+                    child: Material(
                       color: Colors.transparent,
                       child: InkWell(
-                        borderRadius: BorderRadius.vertical(
-                          top: Radius.circular(
-                            ResponsiveHelper.sp(context, 16),
-                          ),
+                        borderRadius: BorderRadius.circular(
+                          ResponsiveHelper.sp(context, 16),
                         ),
-                        onTap: _contactCustomerService,
+                        onTap: () => _showChangePasswordDialog(context),
                         child: Padding(
                           padding: EdgeInsets.symmetric(
                             horizontal: ResponsiveHelper.wp(context, 4.3),
@@ -1908,29 +1829,27 @@ class _HomeScreenState extends State<HomeScreen> {
                                     .clamp(36.0, 44.0)
                                     .toDouble(),
                                 decoration: BoxDecoration(
-                                  color: _teal.withValues(alpha: 0.1),
+                                  color: _royalBlue.withValues(alpha: 0.1),
                                   borderRadius: BorderRadius.circular(
                                     ResponsiveHelper.sp(context, 10),
                                   ),
                                 ),
                                 child: Icon(
-                                  Icons.support_agent_rounded,
-                                  color: _teal,
+                                  Icons.lock_outline,
+                                  color: _royalBlue,
                                   size: ResponsiveHelper.sp(context, 20),
                                 ),
                               ),
-                              SizedBox(
-                                  width: ResponsiveHelper.wp(context, 3.5)),
+                              SizedBox(width: ResponsiveHelper.wp(context, 3.5)),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Hubungi Customer Service',
+                                      'Ubah Kata Sandi',
                                       style: TextStyle(
                                         color: const Color(0xFF202A3B),
-                                        fontSize:
-                                            ResponsiveHelper.sp(context, 14),
+                                        fontSize: ResponsiveHelper.sp(context, 14),
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
@@ -1938,11 +1857,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                       height: ResponsiveHelper.hp(context, 0.3),
                                     ),
                                     Text(
-                                      'Bantuan via WhatsApp',
+                                      'Perbarui kata sandi akunmu',
                                       style: TextStyle(
                                         color: const Color(0xFF788397),
-                                        fontSize:
-                                            ResponsiveHelper.sp(context, 12),
+                                        fontSize: ResponsiveHelper.sp(context, 12),
                                       ),
                                     ),
                                   ],
@@ -1958,118 +1876,228 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                     ),
-                    Divider(
-                      height: ResponsiveHelper.sp(context, 1),
-                      thickness: ResponsiveHelper.sp(context, 1),
-                      color: const Color(0xFFF1F5F9),
-                      indent: ResponsiveHelper.wp(context, 17.5),
-                    ),
-                    Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: ResponsiveHelper.wp(context, 4.3),
-                        vertical: ResponsiveHelper.hp(context, 1.8),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: ResponsiveHelper.wp(context, 10)
-                                .clamp(36.0, 44.0)
-                                .toDouble(),
-                            height: ResponsiveHelper.wp(context, 10)
-                                .clamp(36.0, 44.0)
-                                .toDouble(),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF64748B)
-                                  .withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(
-                                ResponsiveHelper.sp(context, 10),
-                              ),
-                            ),
-                            child: Icon(
-                              Icons.info_outline_rounded,
-                              color: const Color(0xFF64748B),
-                              size: ResponsiveHelper.sp(context, 20),
-                            ),
-                          ),
-                          SizedBox(width: ResponsiveHelper.wp(context, 3.5)),
-                          Expanded(
-                            child: Text(
-                              'Versi Aplikasi',
-                              style: TextStyle(
-                                color: const Color(0xFF202A3B),
-                                fontSize: ResponsiveHelper.sp(context, 14),
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          Container(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: ResponsiveHelper.wp(context, 2.7),
-                              vertical: ResponsiveHelper.hp(context, 0.4),
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF1F5F9),
-                              borderRadius: BorderRadius.circular(
-                                ResponsiveHelper.sp(context, 8),
-                              ),
-                            ),
-                            child: Text(
-                              'v1.0.0',
-                              style: TextStyle(
-                                color: const Color(0xFF64748B),
-                                fontSize: ResponsiveHelper.sp(context, 12),
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+                  ),
 
-              // Tombol Logout
-              SizedBox(height: ResponsiveHelper.hp(context, 3.5)),
-              OutlinedButton.icon(
-                onPressed: _isSigningOut ? null : _signOut,
-                icon: _isSigningOut
-                    ? SizedBox.square(
-                        dimension: ResponsiveHelper.sp(context, 18),
-                        child: CircularProgressIndicator(
-                          strokeWidth: ResponsiveHelper.sp(context, 2),
-                        ),
-                      )
-                    : Icon(
-                        Icons.logout_rounded,
-                        size: ResponsiveHelper.sp(context, 18),
-                      ),
-                label: Text(
-                  _isSigningOut ? 'Keluar...' : 'Logout',
-                  style: TextStyle(
-                    fontSize: ResponsiveHelper.sp(context, 14),
-                  ),
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFFDC4654),
-                  backgroundColor: Colors.white,
-                  side: BorderSide(
-                    color: const Color(0xFFF2C9CD),
-                    width: ResponsiveHelper.sp(context, 1),
-                  ),
-                  padding: EdgeInsets.symmetric(
-                    vertical: ResponsiveHelper.hp(context, 1.9),
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(
-                      ResponsiveHelper.sp(context, 12),
+                  // Card 3: Bantuan & Informasi
+                  SizedBox(height: ResponsiveHelper.hp(context, 3)),
+                  Text(
+                    'BANTUAN & INFORMASI',
+                    style: TextStyle(
+                      color: const Color(0xFF788397),
+                      fontSize: ResponsiveHelper.sp(context, 11),
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.5,
                     ),
                   ),
-                ),
+                  SizedBox(height: ResponsiveHelper.hp(context, 1.2)),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(
+                        ResponsiveHelper.sp(context, 16),
+                      ),
+                      border: Border.all(
+                        color: const Color(0xFFE8EDF5),
+                        width: ResponsiveHelper.sp(context, 1),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF1E3A8A).withValues(alpha: 0.04),
+                          blurRadius: ResponsiveHelper.sp(context, 12),
+                          offset: Offset(0, ResponsiveHelper.hp(context, 0.5)),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      children: [
+                        Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            borderRadius: BorderRadius.vertical(
+                              top: Radius.circular(
+                                ResponsiveHelper.sp(context, 16),
+                              ),
+                            ),
+                            onTap: _contactCustomerService,
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: ResponsiveHelper.wp(context, 4.3),
+                                vertical: ResponsiveHelper.hp(context, 1.8),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: ResponsiveHelper.wp(context, 10)
+                                        .clamp(36.0, 44.0)
+                                        .toDouble(),
+                                    height: ResponsiveHelper.wp(context, 10)
+                                        .clamp(36.0, 44.0)
+                                        .toDouble(),
+                                    decoration: BoxDecoration(
+                                      color: _teal.withValues(alpha: 0.1),
+                                      borderRadius: BorderRadius.circular(
+                                        ResponsiveHelper.sp(context, 10),
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      Icons.support_agent_rounded,
+                                      color: _teal,
+                                      size: ResponsiveHelper.sp(context, 20),
+                                    ),
+                                  ),
+                                  SizedBox(
+                                      width: ResponsiveHelper.wp(context, 3.5)),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Hubungi Customer Service',
+                                          style: TextStyle(
+                                            color: const Color(0xFF202A3B),
+                                            fontSize:
+                                                ResponsiveHelper.sp(context, 14),
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        SizedBox(
+                                          height: ResponsiveHelper.hp(context, 0.3),
+                                        ),
+                                        Text(
+                                          'Bantuan via WhatsApp',
+                                          style: TextStyle(
+                                            color: const Color(0xFF788397),
+                                            fontSize:
+                                                ResponsiveHelper.sp(context, 12),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Icon(
+                                    Icons.chevron_right,
+                                    color: const Color(0xFF94A3B8),
+                                    size: ResponsiveHelper.sp(context, 20),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        Divider(
+                          height: ResponsiveHelper.sp(context, 1),
+                          thickness: ResponsiveHelper.sp(context, 1),
+                          color: const Color(0xFFF1F5F9),
+                          indent: ResponsiveHelper.wp(context, 17.5),
+                        ),
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: ResponsiveHelper.wp(context, 4.3),
+                            vertical: ResponsiveHelper.hp(context, 1.8),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: ResponsiveHelper.wp(context, 10)
+                                    .clamp(36.0, 44.0)
+                                    .toDouble(),
+                                height: ResponsiveHelper.wp(context, 10)
+                                    .clamp(36.0, 44.0)
+                                    .toDouble(),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF64748B)
+                                      .withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(
+                                    ResponsiveHelper.sp(context, 10),
+                                  ),
+                                ),
+                                child: Icon(
+                                  Icons.info_outline_rounded,
+                                  color: const Color(0xFF64748B),
+                                  size: ResponsiveHelper.sp(context, 20),
+                                ),
+                              ),
+                              SizedBox(width: ResponsiveHelper.wp(context, 3.5)),
+                              Expanded(
+                                child: Text(
+                                  'Versi Aplikasi',
+                                  style: TextStyle(
+                                    color: const Color(0xFF202A3B),
+                                    fontSize: ResponsiveHelper.sp(context, 14),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: ResponsiveHelper.wp(context, 2.7),
+                                  vertical: ResponsiveHelper.hp(context, 0.4),
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF1F5F9),
+                                  borderRadius: BorderRadius.circular(
+                                    ResponsiveHelper.sp(context, 8),
+                                  ),
+                                ),
+                                child: Text(
+                                  'v1.0.0',
+                                  style: TextStyle(
+                                    color: const Color(0xFF64748B),
+                                    fontSize: ResponsiveHelper.sp(context, 12),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // Tombol Logout
+                  SizedBox(height: ResponsiveHelper.hp(context, 3.5)),
+                  OutlinedButton.icon(
+                    onPressed: _isSigningOut ? null : _signOut,
+                    icon: _isSigningOut
+                        ? SizedBox.square(
+                            dimension: ResponsiveHelper.sp(context, 18),
+                            child: CircularProgressIndicator(
+                              strokeWidth: ResponsiveHelper.sp(context, 2),
+                            ),
+                          )
+                        : Icon(
+                            Icons.logout_rounded,
+                            size: ResponsiveHelper.sp(context, 18),
+                          ),
+                    label: Text(
+                      _isSigningOut ? 'Keluar...' : 'Logout',
+                      style: TextStyle(
+                        fontSize: ResponsiveHelper.sp(context, 14),
+                      ),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFFDC4654),
+                      backgroundColor: Colors.white,
+                      side: BorderSide(
+                        color: const Color(0xFFF2C9CD),
+                        width: ResponsiveHelper.sp(context, 1),
+                      ),
+                      padding: EdgeInsets.symmetric(
+                        vertical: ResponsiveHelper.hp(context, 1.9),
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          ResponsiveHelper.sp(context, 12),
+                        ),
+                      ),
+                    ),
+                  ),
+                  _copyrightFooter(context),
+                ],
               ),
-              _copyrightFooter(context),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
