@@ -17,6 +17,13 @@ const _surface = Color(0xFFF8FAFC);
 const _incomeColor = Color(0xFF10B981);
 const _expenseColor = Color(0xFFEF4444);
 
+class _DailyTransactionGroup {
+  _DailyTransactionGroup(this.date);
+
+  final DateTime? date;
+  final List<Map<String, dynamic>> transactions = [];
+}
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -32,6 +39,10 @@ class _HomeScreenState extends State<HomeScreen> {
     decimalDigits: 0,
   );
   List<Map<String, dynamic>> _transactions = [];
+  DateTime _selectedMonth = DateFormatter.startOfMonth(DateTime.now());
+  int _allTimeIncome = 0;
+  int _allTimeExpenses = 0;
+  int _fetchGeneration = 0;
   bool _isLoading = true;
   String? _loadError;
   bool _isSigningOut = false;
@@ -44,6 +55,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _fetchTransactions() async {
+    final requestGeneration = ++_fetchGeneration;
+    final selectedMonth = _selectedMonth;
     if (mounted) {
       setState(() {
         _isLoading = _transactions.isEmpty;
@@ -55,21 +68,47 @@ class _HomeScreenState extends State<HomeScreen> {
       if (userId == null) {
         throw StateError('No authenticated user is available.');
       }
+      final startIso = DateFormatter.toIsoDate(
+        DateFormatter.startOfMonth(selectedMonth),
+      );
+      final nextMonthIso = DateFormatter.toIsoDate(
+        DateFormatter.startOfNextMonth(selectedMonth),
+      );
       final response = await _supabase
           .from('transactions')
           .select('*, categories(name)')
           .eq('user_id', userId)
+          .gte('transaction_date', startIso)
+          .lt('transaction_date', nextMonthIso)
           .order('transaction_date', ascending: false)
           .order('created_at', ascending: false)
           .timeout(const Duration(seconds: 20));
+      final summaryResponse = await _supabase
+          .from('transactions')
+          .select('type, amount')
+          .eq('user_id', userId)
+          .timeout(const Duration(seconds: 20));
 
-      if (!mounted) return;
+      if (!mounted || requestGeneration != _fetchGeneration) return;
+      var allTimeIncome = 0;
+      var allTimeExpenses = 0;
+      for (final row in List<Map<String, dynamic>>.from(summaryResponse)) {
+        final amount = _amountOf(row);
+        if (amount == null) continue;
+        if (row['type'] == 'income') {
+          allTimeIncome += amount;
+        } else if (row['type'] == 'expense') {
+          allTimeExpenses += amount;
+        }
+      }
       setState(() {
         _transactions = List<Map<String, dynamic>>.from(response);
+        _allTimeIncome = allTimeIncome;
+        _allTimeExpenses = allTimeExpenses;
         _loadError = null;
       });
     } catch (error) {
-      if (mounted) {
+      if (mounted && requestGeneration == _fetchGeneration) {
         final message = DataErrorMapper.messageFor(error);
         if (_transactions.isEmpty) {
           setState(() => _loadError = message);
@@ -80,7 +119,9 @@ class _HomeScreenState extends State<HomeScreen> {
         }
       }
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted && requestGeneration == _fetchGeneration) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
@@ -97,10 +138,13 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     try {
-      final path = await ExcelService.exportToExcel(_transactions);
+      final path = await ExcelService.exportToExcel(
+        _transactions,
+        _selectedMonth,
+      );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('File Excel berhasil disimpan di: $path')),
+          SnackBar(content: Text('Laporan Excel dibagikan: $path')),
         );
       }
     } catch (error) {
@@ -223,10 +267,174 @@ class _HomeScreenState extends State<HomeScreen> {
     return total;
   }
 
+  void _changeMonth(int offset) {
+    final nextMonth = DateTime(
+      _selectedMonth.year,
+      _selectedMonth.month + offset,
+    );
+    final currentMonth = DateFormatter.startOfMonth(DateTime.now());
+    if (nextMonth.isAfter(currentMonth)) return;
+    setState(() => _selectedMonth = DateFormatter.startOfMonth(nextMonth));
+    _fetchTransactions();
+  }
+
+  Future<void> _openAddTransaction() async {
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const AddTransactionScreen(),
+      ),
+    );
+    if (mounted && saved == true) await _fetchTransactions();
+  }
+
   String _formatDate(dynamic value) {
     final date = DateFormatter.parseDate(value?.toString());
     if (date == null) return 'Tanggal tidak tersedia';
     return DateFormatter.formatShort(date);
+  }
+
+  List<_DailyTransactionGroup> _groupTransactionsByDay() {
+    final groups = <String, _DailyTransactionGroup>{};
+    for (final transaction in _transactions) {
+      final date = DateFormatter.parseDate(
+        transaction['transaction_date']?.toString(),
+      );
+      final key = date == null ? 'unknown' : DateFormatter.toIsoDate(date);
+      groups.putIfAbsent(key, () => _DailyTransactionGroup(date));
+      groups[key]!.transactions.add(transaction);
+    }
+    return groups.values.toList();
+  }
+
+  int _dailySubtotal(List<Map<String, dynamic>> transactions) {
+    var subtotal = 0;
+    for (final transaction in transactions) {
+      final amount = _amountOf(transaction);
+      if (amount == null) continue;
+      if (transaction['type'] == 'income') {
+        subtotal += amount;
+      } else if (transaction['type'] == 'expense') {
+        subtotal -= amount;
+      }
+    }
+    return subtotal;
+  }
+
+  Widget _dailyTransactionGroup(
+    BuildContext context,
+    _DailyTransactionGroup group,
+  ) {
+    final subtotal = _dailySubtotal(group.transactions);
+    final isIncomeOrBalanced = subtotal >= 0;
+    final dateLabel = group.date == null
+        ? 'Tanggal tidak tersedia'
+        : DateFormatter.formatDayHeader(group.date!);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            ResponsiveHelper.wp(context, 1),
+            ResponsiveHelper.hp(context, 1.25),
+            ResponsiveHelper.wp(context, 1),
+            ResponsiveHelper.hp(context, 0.75),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  dateLabel,
+                  style: TextStyle(
+                    color: const Color(0xFF4B5565),
+                    fontSize: ResponsiveHelper.sp(context, 13),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Text(
+                '${isIncomeOrBalanced ? '+' : '−'}'
+                '${_currencyFormat.format(subtotal.abs())}',
+                style: TextStyle(
+                  color: isIncomeOrBalanced ? _incomeColor : _expenseColor,
+                  fontSize: ResponsiveHelper.sp(context, 12),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+        for (final transaction in group.transactions)
+          _transactionItem(context, transaction),
+      ],
+    );
+  }
+
+  Widget _monthSelector(BuildContext context) {
+    final currentMonth = DateFormatter.startOfMonth(DateTime.now());
+    final canGoForward = _selectedMonth.isBefore(currentMonth);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        ResponsiveHelper.wp(context, 4.8),
+        ResponsiveHelper.hp(context, 1.5),
+        ResponsiveHelper.wp(context, 4.8),
+        ResponsiveHelper.hp(context, 0.5),
+      ),
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: ResponsiveHelper.wp(context, 2),
+          vertical: ResponsiveHelper.hp(context, 0.5),
+        ),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(ResponsiveHelper.sp(context, 16)),
+          border: Border.all(
+            color: const Color(0xFFE8EDF5),
+            width: ResponsiveHelper.sp(context, 1),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF1E3A8A).withValues(alpha: 0.04),
+              blurRadius: ResponsiveHelper.sp(context, 10),
+              offset: Offset(0, ResponsiveHelper.hp(context, 0.3)),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            IconButton(
+              tooltip: 'Bulan sebelumnya',
+              onPressed: () => _changeMonth(-1),
+              padding: EdgeInsets.all(ResponsiveHelper.wp(context, 2)),
+              iconSize: ResponsiveHelper.sp(context, 20),
+              icon: const Icon(Icons.chevron_left),
+            ),
+            Expanded(
+              child: Center(
+                child: Text(
+                  DateFormatter.formatMonthYear(_selectedMonth),
+                  style: TextStyle(
+                    color: const Color(0xFF202A3B),
+                    fontSize: ResponsiveHelper.sp(context, 15),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Bulan berikutnya',
+              onPressed: canGoForward ? () => _changeMonth(1) : null,
+              style: IconButton.styleFrom(
+                disabledForegroundColor: const Color(0xFFB8C0CC),
+              ),
+              padding: EdgeInsets.all(ResponsiveHelper.wp(context, 2)),
+              iconSize: ResponsiveHelper.sp(context, 20),
+              icon: const Icon(Icons.chevron_right),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _openTransaction(
@@ -328,6 +536,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _summaryHeader(BuildContext context) {
     final income = _totalForType('income');
     final expenses = _totalForType('expense');
+    final totalBalance = _allTimeIncome - _allTimeExpenses;
 
     return Container(
       width: double.infinity,
@@ -423,7 +632,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 SizedBox(height: ResponsiveHelper.hp(context, 0.5)),
                 Text(
-                  _currencyFormat.format(income - expenses),
+                  _currencyFormat.format(totalBalance),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -485,8 +694,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius:
-            BorderRadius.circular(ResponsiveHelper.sp(context, 16)),
+        borderRadius: BorderRadius.circular(ResponsiveHelper.sp(context, 16)),
         onTap: () => _openTransaction(transaction),
         child: Container(
           margin: EdgeInsets.only(bottom: ResponsiveHelper.hp(context, 1.25)),
@@ -508,67 +716,68 @@ class _HomeScreenState extends State<HomeScreen> {
               vertical: ResponsiveHelper.hp(context, 1.6),
             ),
             child: Row(
-          children: [
-            Container(
-              width: ResponsiveHelper.wp(context, 11.7)
-                  .clamp(42.0, 54.0)
-                  .toDouble(),
-              height: ResponsiveHelper.wp(context, 11.7)
-                  .clamp(42.0, 54.0)
-                  .toDouble(),
-              decoration: BoxDecoration(
-                color: categoryColor.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(
-                _categoryIcon(category),
-                color: categoryColor,
-                size: ResponsiveHelper.sp(context, 21),
-              ),
-            ),
-            SizedBox(width: ResponsiveHelper.wp(context, 3.2)),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    transaction['note']?.toString().trim().isNotEmpty == true
-                        ? transaction['note'].toString()
-                        : 'Tanpa Catatan',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: const Color(0xFF202A3B),
-                      fontWeight: FontWeight.w600,
-                      fontSize: ResponsiveHelper.sp(context, 14),
-                    ),
+              children: [
+                Container(
+                  width: ResponsiveHelper.wp(context, 11.7)
+                      .clamp(42.0, 54.0)
+                      .toDouble(),
+                  height: ResponsiveHelper.wp(context, 11.7)
+                      .clamp(42.0, 54.0)
+                      .toDouble(),
+                  decoration: BoxDecoration(
+                    color: categoryColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  SizedBox(height: ResponsiveHelper.hp(context, 0.5)),
-                  Text(
-                    '$category  ·  ${_formatDate(transaction['transaction_date'])}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: const Color(0xFF788397),
-                      fontSize: ResponsiveHelper.sp(context, 12),
-                    ),
+                  child: Icon(
+                    _categoryIcon(category),
+                    color: categoryColor,
+                    size: ResponsiveHelper.sp(context, 21),
                   ),
-                ],
-              ),
-            ),
-            SizedBox(width: ResponsiveHelper.wp(context, 2.1)),
-            Text(
-              amount == null
-                  ? 'Nominal tidak valid'
-                  : '${isExpense ? '−' : '+'}${_currencyFormat.format(amount)}',
-              maxLines: 1,
-              style: TextStyle(
-                color: isExpense ? _expenseColor : _incomeColor,
-                fontWeight: FontWeight.w700,
-                fontSize: ResponsiveHelper.sp(context, 13),
-              ),
-            ),
-          ],
+                ),
+                SizedBox(width: ResponsiveHelper.wp(context, 3.2)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        transaction['note']?.toString().trim().isNotEmpty ==
+                                true
+                            ? transaction['note'].toString()
+                            : 'Tanpa Catatan',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: const Color(0xFF202A3B),
+                          fontWeight: FontWeight.w600,
+                          fontSize: ResponsiveHelper.sp(context, 14),
+                        ),
+                      ),
+                      SizedBox(height: ResponsiveHelper.hp(context, 0.5)),
+                      Text(
+                        '$category  ·  ${_formatDate(transaction['transaction_date'])}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: const Color(0xFF788397),
+                          fontSize: ResponsiveHelper.sp(context, 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(width: ResponsiveHelper.wp(context, 2.1)),
+                Text(
+                  amount == null
+                      ? 'Nominal tidak valid'
+                      : '${isExpense ? '−' : '+'}${_currencyFormat.format(amount)}',
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: isExpense ? _expenseColor : _incomeColor,
+                    fontWeight: FontWeight.w700,
+                    fontSize: ResponsiveHelper.sp(context, 13),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -597,11 +806,31 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         SizedBox(height: ResponsiveHelper.hp(context, 1.75)),
         Text(
-          'Belum ada transaksi',
+          'Belum ada transaksi di bulan ini',
           style: TextStyle(
             color: const Color(0xFF4B5565),
             fontSize: ResponsiveHelper.sp(context, 15),
             fontWeight: FontWeight.w600,
+          ),
+        ),
+        SizedBox(height: ResponsiveHelper.hp(context, 1.75)),
+        FilledButton.icon(
+          onPressed: _openAddTransaction,
+          icon: Icon(Icons.add, size: ResponsiveHelper.sp(context, 18)),
+          label: Text(
+            'Catat Transaksi',
+            style: TextStyle(fontSize: ResponsiveHelper.sp(context, 14)),
+          ),
+          style: FilledButton.styleFrom(
+            padding: EdgeInsets.symmetric(
+              horizontal: ResponsiveHelper.wp(context, 4),
+              vertical: ResponsiveHelper.hp(context, 1.2),
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(
+                ResponsiveHelper.sp(context, 12),
+              ),
+            ),
           ),
         ),
       ],
@@ -629,6 +858,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _homeTab(BuildContext context) {
+    final dailyGroups = _groupTransactionsByDay();
     return Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -640,6 +870,7 @@ class _HomeScreenState extends State<HomeScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
               SliverToBoxAdapter(child: _summaryHeader(context)),
+              SliverToBoxAdapter(child: _monthSelector(context)),
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(
                   ResponsiveHelper.wp(context, 4.8),
@@ -742,8 +973,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   sliver: SliverList(
                     delegate: SliverChildBuilderDelegate(
                       (context, index) =>
-                          _transactionItem(context, _transactions[index]),
-                      childCount: _transactions.length,
+                          _dailyTransactionGroup(context, dailyGroups[index]),
+                      childCount: dailyGroups.length,
                     ),
                   ),
                 ),
@@ -1060,13 +1291,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ResponsiveHelper.sp(context, 16),
                       ),
                       onTap: () async {
-                        final saved = await Navigator.push<bool>(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const AddTransactionScreen(),
-                          ),
-                        );
-                        if (saved == true) _fetchTransactions();
+                        await _openAddTransaction();
                       },
                       child: Padding(
                         padding: EdgeInsets.symmetric(

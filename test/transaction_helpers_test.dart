@@ -37,6 +37,39 @@ void main() {
       expect(DateFormatter.parseDate('2026-1-17'), isNull);
       expect(DateFormatter.parseDate('2026-02-30'), isNull);
     });
+
+    test('formats month and relative day headers in Indonesian', () {
+      final today = DateTime.now();
+      final localToday = DateTime(today.year, today.month, today.day);
+
+      expect(DateFormatter.formatMonthYear(DateTime(2026, 10, 17)),
+          'Oktober 2026');
+      expect(DateFormatter.formatDayHeader(localToday), 'Hari Ini');
+      expect(
+        DateFormatter.formatDayHeader(
+          localToday.subtract(const Duration(days: 1)),
+        ),
+        'Kemarin',
+      );
+      expect(
+        DateFormatter.formatDayHeader(DateTime(2000, 1, 1)),
+        'Sabtu, 1 Jan 2000',
+      );
+    });
+
+    test('calculates exact local month boundaries and ISO dates', () {
+      final date = DateTime(2024, 12, 31, 23, 59);
+
+      expect(DateFormatter.startOfMonth(date), DateTime(2024, 12));
+      expect(DateFormatter.startOfNextMonth(date), DateTime(2025, 1));
+      expect(DateFormatter.toIsoDate(DateTime(2026, 2, 3)), '2026-02-03');
+      expect(
+        DateFormatter.toIsoDate(
+          DateFormatter.startOfNextMonth(DateTime(2024, 1)),
+        ),
+        '2024-02-01',
+      );
+    });
   });
 
   group('RupiahInputFormatter', () {
