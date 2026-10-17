@@ -146,13 +146,57 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
+    final user = _supabase.auth.currentUser;
+    final isPremium = user?.userMetadata?['is_premium'] == true;
+    String? currentMonthKey;
+    var currentCount = 0;
+    if (!isPremium && user != null) {
+      final now = DateTime.now();
+      currentMonthKey = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+      final lastMonthKey = user.userMetadata?['export_month']?.toString();
+      currentCount = lastMonthKey == currentMonthKey
+          ? (user.userMetadata?['export_count'] as num?)?.toInt() ?? 0
+          : 0;
+      if (currentCount >= 3) {
+        await _showExportLimitDialog();
+        return;
+      }
+    }
+
     try {
       await ExcelService.exportToExcel(
         _transactions,
         _selectedMonth,
       );
-      if (mounted) {
-        final monthTitle = DateFormatter.formatMonthYear(_selectedMonth);
+      final monthTitle = DateFormatter.formatMonthYear(_selectedMonth);
+      if (!isPremium && user != null) {
+        final nextCount = currentCount + 1;
+        final remaining = 3 - nextCount;
+        await _supabase.auth.updateUser(
+          UserAttributes(
+            data: {
+              ...?user.userMetadata,
+              'export_month': currentMonthKey,
+              'export_count': nextCount,
+            },
+          ),
+        );
+        if (mounted) {
+          if (remaining > 0) {
+            AppNotification.showSuccess(
+              context,
+              'Laporan transaksi $monthTitle berhasil diekspor. '
+              '(Sisa kuota gratis bulan ini: ${remaining}x)',
+            );
+          } else {
+            AppNotification.showSuccess(
+              context,
+              'Laporan transaksi $monthTitle berhasil diekspor. '
+              '(Kuota gratis bulan ini telah habis)',
+            );
+          }
+        }
+      } else if (mounted) {
         AppNotification.showSuccess(
           context,
           'Laporan transaksi $monthTitle berhasil diekspor.',
@@ -163,6 +207,94 @@ class _HomeScreenState extends State<HomeScreen> {
         AppNotification.showError(context, DataErrorMapper.messageFor(error));
       }
     }
+  }
+
+  Future<void> _showExportLimitDialog() async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(
+            ResponsiveHelper.sp(dialogContext, 18),
+          ),
+        ),
+        title: Row(
+          children: [
+            Icon(
+              Icons.workspace_premium_rounded,
+              color: const Color(0xFFF59E0B),
+              size: ResponsiveHelper.sp(dialogContext, 24),
+            ),
+            SizedBox(width: ResponsiveHelper.wp(dialogContext, 2)),
+            Text(
+              'Kuota Ekspor Habis',
+              style: TextStyle(
+                color: const Color(0xFF202A3B),
+                fontSize: ResponsiveHelper.sp(dialogContext, 18),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          'Kamu telah menggunakan kuota 3x ekspor Excel gratis untuk bulan '
+          'ini. Kuota akan di-reset otomatis pada awal bulan depan.\n\n'
+          'Ingin ekspor laporan keuangan tanpa batasan kapan saja?',
+          style: TextStyle(
+            color: const Color(0xFF788397),
+            fontSize: ResponsiveHelper.sp(dialogContext, 14),
+            height: 1.5,
+          ),
+        ),
+        actionsPadding: EdgeInsets.fromLTRB(
+          ResponsiveHelper.wp(dialogContext, 4),
+          0,
+          ResponsiveHelper.wp(dialogContext, 4),
+          ResponsiveHelper.hp(dialogContext, 1.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(
+              'Nanti Saja',
+              style:
+                  TextStyle(fontSize: ResponsiveHelper.sp(dialogContext, 14)),
+            ),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const PremiumScreen(),
+                ),
+              );
+            },
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFF59E0B),
+              foregroundColor: const Color(0xFF0F172A),
+              padding: EdgeInsets.symmetric(
+                horizontal: ResponsiveHelper.wp(dialogContext, 4),
+                vertical: ResponsiveHelper.hp(dialogContext, 1.2),
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(
+                  ResponsiveHelper.sp(dialogContext, 10),
+                ),
+              ),
+            ),
+            child: Text(
+              'Upgrade ke PRO (Rp 49.000)',
+              style: TextStyle(
+                fontSize: ResponsiveHelper.sp(dialogContext, 14),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _signOut() async {
@@ -1882,8 +2014,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                         '👑 PRO',
                                         style: TextStyle(
                                           color: const Color(0xFFB45309),
-                                          fontSize:
-                                              ResponsiveHelper.sp(context, 10.5),
+                                          fontSize: ResponsiveHelper.sp(
+                                              context, 10.5),
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
@@ -1904,8 +2036,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                               ResponsiveHelper.hp(context, 0.4),
                                         ),
                                         decoration: BoxDecoration(
-                                          color: _royalBlue
-                                              .withValues(alpha: 0.08),
+                                          color: _royalBlue.withValues(
+                                              alpha: 0.08),
                                           borderRadius: BorderRadius.circular(
                                             ResponsiveHelper.sp(context, 6),
                                           ),
@@ -1966,7 +2098,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             EdgeInsets.all(ResponsiveHelper.wp(context, 4)),
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(
-                            colors: [Color(0xFF1E293B), Color(0xFF0F172A)],
+                            colors: [Color(0xFF1E3A8A), Color(0xFF0F172A)],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           ),
@@ -1975,7 +2107,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           border: Border.all(
                             color:
-                                const Color(0xFFF59E0B).withValues(alpha: 0.4),
+                                const Color(0xFFF59E0B).withValues(alpha: 0.5),
                           ),
                         ),
                         child: Row(

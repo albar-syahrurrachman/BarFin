@@ -282,99 +282,107 @@ class _PremiumScreenState extends State<PremiumScreen> {
     final isPremium = user?.userMetadata?['is_premium'] == true;
     final horizontalPadding = ResponsiveHelper.wp(context, 5.3);
 
-    return Scaffold(
-      backgroundColor: _premiumNavy,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          tooltip: 'Kembali',
-          onPressed: () => Navigator.of(context).maybePop(),
-          icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFF0F1E3D), Color(0xFF090D1A)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
         ),
-        title: Text(
-          'BarFin Premium',
-          style: TextStyle(
-            color: _premiumGold,
-            fontSize: ResponsiveHelper.sp(context, 19),
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        centerTitle: true,
       ),
-      body: SafeArea(
-        top: false,
-        bottom: true,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: ResponsiveHelper.maxContentWidth(context),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          leading: IconButton(
+            tooltip: 'Kembali',
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+          ),
+          title: Text(
+            'BarFin Premium',
+            style: TextStyle(
+              color: _premiumGold,
+              fontSize: ResponsiveHelper.sp(context, 19),
+              fontWeight: FontWeight.w700,
             ),
-            child: ListView(
-              padding: EdgeInsets.fromLTRB(
-                horizontalPadding,
-                ResponsiveHelper.hp(context, 2),
-                horizontalPadding,
-                ResponsiveHelper.hp(context, 4),
+          ),
+          centerTitle: true,
+        ),
+        body: SafeArea(
+          top: false,
+          bottom: true,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: ResponsiveHelper.maxContentWidth(context),
               ),
-              children: [
-                Container(
-                  width: ResponsiveHelper.sp(context, 96),
-                  height: ResponsiveHelper.sp(context, 96),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: _premiumGold.withValues(alpha: 0.15),
-                    boxShadow: [
-                      BoxShadow(
-                        color: _premiumGold.withValues(alpha: 0.12),
-                        blurRadius: ResponsiveHelper.sp(context, 32),
-                        spreadRadius: ResponsiveHelper.sp(context, 4),
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  horizontalPadding,
+                  ResponsiveHelper.hp(context, 2),
+                  horizontalPadding,
+                  ResponsiveHelper.hp(context, 4),
+                ),
+                children: [
+                  Container(
+                    width: ResponsiveHelper.sp(context, 96),
+                    height: ResponsiveHelper.sp(context, 96),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: _premiumGold.withValues(alpha: 0.15),
+                      boxShadow: [
+                        BoxShadow(
+                          color: _premiumGold.withValues(alpha: 0.12),
+                          blurRadius: ResponsiveHelper.sp(context, 32),
+                          spreadRadius: ResponsiveHelper.sp(context, 4),
+                        ),
+                      ],
+                    ),
+                    child: Icon(
+                      Icons.workspace_premium_rounded,
+                      color: _premiumGold,
+                      size: ResponsiveHelper.sp(context, 64),
+                    ),
+                  ),
+                  SizedBox(height: ResponsiveHelper.hp(context, 2.5)),
+                  Text(
+                    'Buka Potensi Penuh BarFin',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: ResponsiveHelper.sp(context, 24),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  SizedBox(height: ResponsiveHelper.hp(context, 1)),
+                  Text(
+                    'Kelola keuangan lebih cerdas tanpa batasan dengan akun '
+                    'Premium selamanya.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.7),
+                      fontSize: ResponsiveHelper.sp(context, 14),
+                      height: 1.5,
+                    ),
+                  ),
+                  SizedBox(height: ResponsiveHelper.hp(context, 3)),
+                  Container(
+                    padding: EdgeInsets.all(ResponsiveHelper.wp(context, 5)),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF1E3A8A), Color(0xFF0F172A)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
                       ),
-                    ],
-                  ),
-                  child: Icon(
-                    Icons.workspace_premium_rounded,
-                    color: _premiumGold,
-                    size: ResponsiveHelper.sp(context, 64),
-                  ),
-                ),
-                SizedBox(height: ResponsiveHelper.hp(context, 2.5)),
-                Text(
-                  'Buka Potensi Penuh BarFin',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: ResponsiveHelper.sp(context, 24),
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                SizedBox(height: ResponsiveHelper.hp(context, 1)),
-                Text(
-                  'Kelola keuangan lebih cerdas tanpa batasan dengan akun '
-                  'Premium selamanya.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.7),
-                    fontSize: ResponsiveHelper.sp(context, 14),
-                    height: 1.5,
-                  ),
-                ),
-                SizedBox(height: ResponsiveHelper.hp(context, 3)),
-                Container(
-                  padding: EdgeInsets.all(ResponsiveHelper.wp(context, 5)),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF1E293B), Color(0xFF111827)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
+                      borderRadius: BorderRadius.circular(
+                        ResponsiveHelper.sp(context, 20),
+                      ),
+                      border: Border.all(
+                        color: _premiumGold.withValues(alpha: 0.65),
+                      ),
                     ),
-                    borderRadius: BorderRadius.circular(
-                      ResponsiveHelper.sp(context, 20),
-                    ),
-                    border: Border.all(
-                      color: _premiumGold.withValues(alpha: 0.65),
-                    ),
-                  ),
                   child: Column(
                     children: [
                       Container(
@@ -519,6 +527,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 }
