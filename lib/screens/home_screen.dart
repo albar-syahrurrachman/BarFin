@@ -14,8 +14,11 @@ import 'package:albarfin_ai/helpers/responsive_helper.dart';
 
 import '../services/excel_service.dart';
 import '../widgets/category_icon.dart';
+import 'about_screen.dart';
 import 'add_transaction_screen.dart';
 import 'crop_avatar_screen.dart';
+import 'privacy_policy_screen.dart';
+import 'terms_license_screen.dart';
 
 const _royalBlue = Color(0xFF3B82F6);
 const _electricIndigo = Color(0xFF4F46E5);
@@ -143,14 +146,15 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     try {
-      final path = await ExcelService.exportToExcel(
+      await ExcelService.exportToExcel(
         _transactions,
         _selectedMonth,
       );
       if (mounted) {
+        final monthTitle = DateFormatter.formatMonthYear(_selectedMonth);
         AppNotification.showSuccess(
           context,
-          'Laporan Excel dibagikan: $path',
+          'Laporan transaksi $monthTitle berhasil diekspor.',
         );
       }
     } catch (error) {
@@ -519,6 +523,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final income = _totalForType('income');
     final expenses = _totalForType('expense');
     final totalBalance = _allTimeIncome - _allTimeExpenses;
+    final greetingName =
+        _profileName(_supabase.auth.currentUser).split(' ').first;
 
     return Container(
       width: double.infinity,
@@ -559,13 +565,29 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               SizedBox(width: ResponsiveHelper.wp(context, 2.7)),
               Expanded(
-                child: Text(
-                  'BarFin',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: ResponsiveHelper.sp(context, 21),
-                    fontWeight: FontWeight.w700,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Halo, $greetingName 👋',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: ResponsiveHelper.sp(context, 18),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      'Catatan Keuangan BarFin',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.8),
+                        fontSize: ResponsiveHelper.sp(context, 12),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               IconButton(
@@ -798,24 +820,13 @@ class _HomeScreenState extends State<HomeScreen> {
             fontWeight: FontWeight.w600,
           ),
         ),
-        SizedBox(height: ResponsiveHelper.hp(context, 1.75)),
-        FilledButton.icon(
-          onPressed: _openAddTransaction,
-          icon: Icon(Icons.add, size: ResponsiveHelper.sp(context, 18)),
-          label: Text(
-            'Catat Transaksi',
-            style: TextStyle(fontSize: ResponsiveHelper.sp(context, 14)),
-          ),
-          style: FilledButton.styleFrom(
-            padding: EdgeInsets.symmetric(
-              horizontal: ResponsiveHelper.wp(context, 4),
-              vertical: ResponsiveHelper.hp(context, 1.2),
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(
-                ResponsiveHelper.sp(context, 12),
-              ),
-            ),
+        SizedBox(height: ResponsiveHelper.hp(context, 0.8)),
+        Text(
+          'Ketuk tombol Tambah Transaksi di bawah untuk mencatat transaksi pertamamu.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: const Color(0xFF788397),
+            fontSize: ResponsiveHelper.sp(context, 12),
           ),
         ),
       ],
@@ -924,7 +935,12 @@ class _HomeScreenState extends State<HomeScreen> {
               else if (_transactions.isEmpty)
                 SliverFillRemaining(
                   hasScrollBody: false,
-                  child: Center(child: _emptyState(context)),
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      bottom: ResponsiveHelper.hp(context, 12),
+                    ),
+                    child: Center(child: _emptyState(context)),
+                  ),
                 )
               else
                 SliverPadding(
@@ -1110,9 +1126,16 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     try {
-      final metadata = <String, dynamic>{...?user.userMetadata}
-        ..remove('avatar_url');
-      await _supabase.auth.updateUser(UserAttributes(data: metadata));
+      final metadata = <String, dynamic>{
+        ...?user.userMetadata,
+        'avatar_url': null,
+      };
+      final response = await _supabase.auth.updateUser(
+        UserAttributes(data: metadata),
+      );
+      if (response.user?.userMetadata?['avatar_url'] != null) {
+        throw StateError('Avatar profile metadata was not cleared.');
+      }
       if (!mounted) return;
       setState(() {});
       AppNotification.showSuccess(context, 'Foto profil berhasil dihapus.');
@@ -1551,6 +1574,111 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _profileInfoMenuItem(
+    BuildContext context, {
+    required IconData icon,
+    required Color color,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+    bool isFirst = false,
+    bool isLast = false,
+    bool showVersion = false,
+  }) {
+    final radius = ResponsiveHelper.sp(context, 16);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.vertical(
+          top: isFirst ? Radius.circular(radius) : Radius.zero,
+          bottom: isLast ? Radius.circular(radius) : Radius.zero,
+        ),
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: ResponsiveHelper.wp(context, 4.3),
+            vertical: ResponsiveHelper.hp(context, 1.8),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: ResponsiveHelper.wp(context, 10)
+                    .clamp(36.0, 44.0)
+                    .toDouble(),
+                height: ResponsiveHelper.wp(context, 10)
+                    .clamp(36.0, 44.0)
+                    .toDouble(),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(
+                    ResponsiveHelper.sp(context, 10),
+                  ),
+                ),
+                child: Icon(
+                  icon,
+                  color: color,
+                  size: ResponsiveHelper.sp(context, 20),
+                ),
+              ),
+              SizedBox(width: ResponsiveHelper.wp(context, 3.5)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        color: const Color(0xFF202A3B),
+                        fontSize: ResponsiveHelper.sp(context, 14),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    SizedBox(height: ResponsiveHelper.hp(context, 0.3)),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        color: const Color(0xFF788397),
+                        fontSize: ResponsiveHelper.sp(context, 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (showVersion) ...[
+                SizedBox(width: ResponsiveHelper.wp(context, 2)),
+                Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: ResponsiveHelper.wp(context, 2.7),
+                    vertical: ResponsiveHelper.hp(context, 0.4),
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(
+                      ResponsiveHelper.sp(context, 8),
+                    ),
+                  ),
+                  child: Text(
+                    'v1.0.0',
+                    style: TextStyle(
+                      color: const Color(0xFF64748B),
+                      fontSize: ResponsiveHelper.sp(context, 12),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+              Icon(
+                Icons.chevron_right_rounded,
+                color: const Color(0xFF94A3B8),
+                size: ResponsiveHelper.sp(context, 20),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _profileTab(BuildContext context) {
     final user = _supabase.auth.currentUser;
     final name = _profileName(user);
@@ -1630,7 +1758,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF1E3A8A).withValues(alpha: 0.06),
+                          color:
+                              const Color(0xFF1E3A8A).withValues(alpha: 0.06),
                           blurRadius: ResponsiveHelper.sp(context, 18),
                           offset: Offset(0, ResponsiveHelper.hp(context, 0.9)),
                         ),
@@ -1713,23 +1842,28 @@ class _HomeScreenState extends State<HomeScreen> {
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              SizedBox(height: ResponsiveHelper.hp(context, 0.8)),
+                              SizedBox(
+                                  height: ResponsiveHelper.hp(context, 0.8)),
                               Align(
                                 alignment: Alignment.centerLeft,
                                 child: Material(
                                   color: Colors.transparent,
                                   child: InkWell(
-                                    onTap: () => _showEditNameDialog(context, name),
+                                    onTap: () =>
+                                        _showEditNameDialog(context, name),
                                     borderRadius: BorderRadius.circular(
                                       ResponsiveHelper.sp(context, 8),
                                     ),
                                     child: Container(
                                       padding: EdgeInsets.symmetric(
-                                        horizontal: ResponsiveHelper.wp(context, 2),
-                                        vertical: ResponsiveHelper.hp(context, 0.4),
+                                        horizontal:
+                                            ResponsiveHelper.wp(context, 2),
+                                        vertical:
+                                            ResponsiveHelper.hp(context, 0.4),
                                       ),
                                       decoration: BoxDecoration(
-                                        color: _royalBlue.withValues(alpha: 0.08),
+                                        color:
+                                            _royalBlue.withValues(alpha: 0.08),
                                         borderRadius: BorderRadius.circular(
                                           ResponsiveHelper.sp(context, 6),
                                         ),
@@ -1739,18 +1873,20 @@ class _HomeScreenState extends State<HomeScreen> {
                                         children: [
                                           Icon(
                                             Icons.edit_outlined,
-                                            size: ResponsiveHelper.sp(context, 13),
+                                            size: ResponsiveHelper.sp(
+                                                context, 13),
                                             color: _royalBlue,
                                           ),
                                           SizedBox(
-                                            width: ResponsiveHelper.wp(context, 1),
+                                            width:
+                                                ResponsiveHelper.wp(context, 1),
                                           ),
                                           Text(
                                             'Ubah Nama',
                                             style: TextStyle(
                                               color: _royalBlue,
-                                              fontSize:
-                                                  ResponsiveHelper.sp(context, 11),
+                                              fontSize: ResponsiveHelper.sp(
+                                                  context, 11),
                                               fontWeight: FontWeight.w600,
                                             ),
                                           ),
@@ -1760,7 +1896,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                 ),
                               ),
-                              SizedBox(height: ResponsiveHelper.hp(context, 0.6)),
+                              SizedBox(
+                                  height: ResponsiveHelper.hp(context, 0.6)),
                               Text(
                                 user?.email ?? 'Email tidak tersedia',
                                 maxLines: 2,
@@ -1801,7 +1938,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF1E3A8A).withValues(alpha: 0.04),
+                          color:
+                              const Color(0xFF1E3A8A).withValues(alpha: 0.04),
                           blurRadius: ResponsiveHelper.sp(context, 12),
                           offset: Offset(0, ResponsiveHelper.hp(context, 0.5)),
                         ),
@@ -1840,7 +1978,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                   size: ResponsiveHelper.sp(context, 20),
                                 ),
                               ),
-                              SizedBox(width: ResponsiveHelper.wp(context, 3.5)),
+                              SizedBox(
+                                  width: ResponsiveHelper.wp(context, 3.5)),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1849,7 +1988,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                       'Ubah Kata Sandi',
                                       style: TextStyle(
                                         color: const Color(0xFF202A3B),
-                                        fontSize: ResponsiveHelper.sp(context, 14),
+                                        fontSize:
+                                            ResponsiveHelper.sp(context, 14),
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
@@ -1860,7 +2000,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                       'Perbarui kata sandi akunmu',
                                       style: TextStyle(
                                         color: const Color(0xFF788397),
-                                        fontSize: ResponsiveHelper.sp(context, 12),
+                                        fontSize:
+                                            ResponsiveHelper.sp(context, 12),
                                       ),
                                     ),
                                   ],
@@ -1902,7 +2043,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF1E3A8A).withValues(alpha: 0.04),
+                          color:
+                              const Color(0xFF1E3A8A).withValues(alpha: 0.04),
                           blurRadius: ResponsiveHelper.sp(context, 12),
                           offset: Offset(0, ResponsiveHelper.hp(context, 0.5)),
                         ),
@@ -1949,26 +2091,28 @@ class _HomeScreenState extends State<HomeScreen> {
                                       width: ResponsiveHelper.wp(context, 3.5)),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Text(
                                           'Hubungi Customer Service',
                                           style: TextStyle(
                                             color: const Color(0xFF202A3B),
-                                            fontSize:
-                                                ResponsiveHelper.sp(context, 14),
+                                            fontSize: ResponsiveHelper.sp(
+                                                context, 14),
                                             fontWeight: FontWeight.w600,
                                           ),
                                         ),
                                         SizedBox(
-                                          height: ResponsiveHelper.hp(context, 0.3),
+                                          height:
+                                              ResponsiveHelper.hp(context, 0.3),
                                         ),
                                         Text(
                                           'Bantuan via WhatsApp',
                                           style: TextStyle(
                                             color: const Color(0xFF788397),
-                                            fontSize:
-                                                ResponsiveHelper.sp(context, 12),
+                                            fontSize: ResponsiveHelper.sp(
+                                                context, 12),
                                           ),
                                         ),
                                       ],
@@ -1990,65 +2134,154 @@ class _HomeScreenState extends State<HomeScreen> {
                           color: const Color(0xFFF1F5F9),
                           indent: ResponsiveHelper.wp(context, 17.5),
                         ),
-                        Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: ResponsiveHelper.wp(context, 4.3),
-                            vertical: ResponsiveHelper.hp(context, 1.8),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: ResponsiveHelper.wp(context, 10)
-                                    .clamp(36.0, 44.0)
-                                    .toDouble(),
-                                height: ResponsiveHelper.wp(context, 10)
-                                    .clamp(36.0, 44.0)
-                                    .toDouble(),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF64748B)
-                                      .withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(
-                                    ResponsiveHelper.sp(context, 10),
-                                  ),
-                                ),
-                                child: Icon(
-                                  Icons.info_outline_rounded,
-                                  color: const Color(0xFF64748B),
-                                  size: ResponsiveHelper.sp(context, 20),
-                                ),
+                        _profileInfoMenuItem(
+                          context,
+                          icon: Icons.shield_outlined,
+                          color: _royalBlue,
+                          title: 'Kebijakan Privasi',
+                          subtitle: 'Privasi & keamanan data akun',
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const PrivacyPolicyScreen(),
                               ),
-                              SizedBox(width: ResponsiveHelper.wp(context, 3.5)),
-                              Expanded(
-                                child: Text(
-                                  'Versi Aplikasi',
-                                  style: TextStyle(
-                                    color: const Color(0xFF202A3B),
-                                    fontSize: ResponsiveHelper.sp(context, 14),
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
+                            );
+                          },
+                        ),
+                        Divider(
+                          height: ResponsiveHelper.sp(context, 1),
+                          thickness: ResponsiveHelper.sp(context, 1),
+                          color: const Color(0xFFF1F5F9),
+                          indent: ResponsiveHelper.wp(context, 17.5),
+                        ),
+                        _profileInfoMenuItem(
+                          context,
+                          icon: Icons.gavel_rounded,
+                          color: _electricIndigo,
+                          title: 'Syarat & Hak Cipta',
+                          subtitle: 'Ketentuan penggunaan lisensi',
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const TermsLicenseScreen(),
                               ),
-                              Container(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: ResponsiveHelper.wp(context, 2.7),
-                                  vertical: ResponsiveHelper.hp(context, 0.4),
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF1F5F9),
-                                  borderRadius: BorderRadius.circular(
-                                    ResponsiveHelper.sp(context, 8),
-                                  ),
-                                ),
-                                child: Text(
-                                  'v1.0.0',
-                                  style: TextStyle(
-                                    color: const Color(0xFF64748B),
-                                    fontSize: ResponsiveHelper.sp(context, 12),
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
+                            );
+                          },
+                        ),
+                        Divider(
+                          height: ResponsiveHelper.sp(context, 1),
+                          thickness: ResponsiveHelper.sp(context, 1),
+                          color: const Color(0xFFF1F5F9),
+                          indent: ResponsiveHelper.wp(context, 17.5),
+                        ),
+                        Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            borderRadius: BorderRadius.vertical(
+                              bottom: Radius.circular(
+                                ResponsiveHelper.sp(context, 16),
                               ),
-                            ],
+                            ),
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const AboutScreen(),
+                                ),
+                              );
+                            },
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: ResponsiveHelper.wp(context, 4.3),
+                                vertical: ResponsiveHelper.hp(context, 1.8),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: ResponsiveHelper.wp(context, 10)
+                                        .clamp(36.0, 44.0)
+                                        .toDouble(),
+                                    height: ResponsiveHelper.wp(context, 10)
+                                        .clamp(36.0, 44.0)
+                                        .toDouble(),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF64748B)
+                                          .withValues(alpha: 0.1),
+                                      borderRadius: BorderRadius.circular(
+                                        ResponsiveHelper.sp(context, 10),
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      Icons.info_rounded,
+                                      color: const Color(0xFF64748B),
+                                      size: ResponsiveHelper.sp(context, 20),
+                                    ),
+                                  ),
+                                  SizedBox(
+                                    width: ResponsiveHelper.wp(context, 3.5),
+                                  ),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Tentang BarFin',
+                                          style: TextStyle(
+                                            color: const Color(0xFF202A3B),
+                                            fontSize: ResponsiveHelper.sp(
+                                                context, 14),
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        SizedBox(
+                                          height:
+                                              ResponsiveHelper.hp(context, 0.3),
+                                        ),
+                                        Text(
+                                          'Informasi aplikasi, fitur & pengembang',
+                                          style: TextStyle(
+                                            color: const Color(0xFF788397),
+                                            fontSize: ResponsiveHelper.sp(
+                                                context, 12),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  SizedBox(
+                                    width: ResponsiveHelper.wp(context, 2),
+                                  ),
+                                  Container(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal:
+                                          ResponsiveHelper.wp(context, 2.7),
+                                      vertical:
+                                          ResponsiveHelper.hp(context, 0.4),
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF1F5F9),
+                                      borderRadius: BorderRadius.circular(
+                                        ResponsiveHelper.sp(context, 8),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      'v1.0.0',
+                                      style: TextStyle(
+                                        color: const Color(0xFF64748B),
+                                        fontSize:
+                                            ResponsiveHelper.sp(context, 12),
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  Icon(
+                                    Icons.chevron_right_rounded,
+                                    color: const Color(0xFF94A3B8),
+                                    size: ResponsiveHelper.sp(context, 20),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
                       ],

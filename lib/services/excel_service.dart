@@ -22,7 +22,18 @@ class ExcelService {
       fontColorHex: ExcelColor.fromHexString('#FFFFFF'),
     );
     final headers = ['Tanggal', 'Jenis', 'Kategori', 'Nominal (Rp)', 'Catatan'];
+    final maxCharacters = headers.map((header) => header.length).toList();
+
+    void includeRow(List<String> values) {
+      for (var column = 0; column < values.length; column++) {
+        if (values[column].length > maxCharacters[column]) {
+          maxCharacters[column] = values[column].length;
+        }
+      }
+    }
+
     sheet.appendRow(headers.map(TextCellValue.new).toList());
+    includeRow(headers);
     for (var column = 0; column < headers.length; column++) {
       sheet
           .cell(CellIndex.indexByColumnRow(columnIndex: column, rowIndex: 0))
@@ -40,18 +51,23 @@ class ExcelService {
       }
       final rawDate = transaction['transaction_date']?.toString() ?? '';
       final date = DateFormatter.parseDate(rawDate);
+      final dateText = date == null ? rawDate : DateFormatter.formatShort(date);
+      final typeText =
+          transaction['type'] == 'expense' ? 'Pengeluaran' : 'Pemasukan';
+      final categoryName =
+          transaction['categories']?['name']?.toString() ?? 'Lainnya';
+      final note = transaction['note']?.toString() ?? '';
+      includeRow([dateText, typeText, categoryName, amount.toString(), note]);
       sheet.appendRow([
-        TextCellValue(date == null ? rawDate : DateFormatter.formatShort(date)),
-        TextCellValue(
-          transaction['type'] == 'expense' ? 'Pengeluaran' : 'Pemasukan',
-        ),
-        TextCellValue(
-            transaction['categories']?['name']?.toString() ?? 'Lainnya'),
+        TextCellValue(dateText),
+        TextCellValue(typeText),
+        TextCellValue(categoryName),
         IntCellValue(amount),
-        TextCellValue(transaction['note']?.toString() ?? ''),
+        TextCellValue(note),
       ]);
     }
 
+    includeRow(['Total Pemasukan', '', '', totalIncome.toString(), '']);
     sheet.appendRow([
       TextCellValue('Total Pemasukan'),
       TextCellValue(''),
@@ -59,12 +75,20 @@ class ExcelService {
       IntCellValue(totalIncome),
       TextCellValue(''),
     ]);
+    includeRow(['Total Pengeluaran', '', '', totalExpenses.toString(), '']);
     sheet.appendRow([
       TextCellValue('Total Pengeluaran'),
       TextCellValue(''),
       TextCellValue(''),
       IntCellValue(totalExpenses),
       TextCellValue(''),
+    ]);
+    includeRow([
+      'Selisih',
+      '',
+      '',
+      (totalIncome - totalExpenses).toString(),
+      '',
     ]);
     sheet.appendRow([
       TextCellValue('Selisih'),
@@ -73,6 +97,14 @@ class ExcelService {
       IntCellValue(totalIncome - totalExpenses),
       TextCellValue(''),
     ]);
+
+    const minWidths = [18.0, 14.0, 16.0, 16.0, 20.0];
+    for (var column = 0; column < minWidths.length; column++) {
+      sheet.setColumnWidth(
+        column,
+        (maxCharacters[column] + 4.0).clamp(minWidths[column], double.infinity),
+      );
+    }
 
     final bytes = excel.save();
     if (bytes == null) {
