@@ -1834,29 +1834,41 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              Text(
+                                name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: const Color(0xFF202A3B),
+                                  fontSize: ResponsiveHelper.sp(context, 16.5),
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              SizedBox(
+                                  height: ResponsiveHelper.hp(context, 0.4)),
+                              Text(
+                                user?.email ?? 'Email tidak tersedia',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: const Color(0xFF788397),
+                                  fontSize: ResponsiveHelper.sp(context, 12.5),
+                                ),
+                              ),
+                              SizedBox(
+                                  height: ResponsiveHelper.hp(context, 1.0)),
                               Wrap(
                                 crossAxisAlignment: WrapCrossAlignment.center,
-                                spacing: ResponsiveHelper.wp(context, 1.5),
-                                runSpacing: ResponsiveHelper.hp(context, 0.4),
+                                spacing: ResponsiveHelper.wp(context, 2),
+                                runSpacing: ResponsiveHelper.hp(context, 0.5),
                                 children: [
-                                  Text(
-                                    name,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: const Color(0xFF202A3B),
-                                      fontSize:
-                                          ResponsiveHelper.sp(context, 17),
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
                                   if (isPremium)
                                     Container(
                                       padding: EdgeInsets.symmetric(
                                         horizontal:
-                                            ResponsiveHelper.wp(context, 2),
+                                            ResponsiveHelper.wp(context, 2.5),
                                         vertical:
-                                            ResponsiveHelper.hp(context, 0.35),
+                                            ResponsiveHelper.hp(context, 0.4),
                                       ),
                                       decoration: BoxDecoration(
                                         color: const Color(0xFFFFF7E6),
@@ -1871,77 +1883,61 @@ class _HomeScreenState extends State<HomeScreen> {
                                         style: TextStyle(
                                           color: const Color(0xFFB45309),
                                           fontSize:
-                                              ResponsiveHelper.sp(context, 10),
+                                              ResponsiveHelper.sp(context, 10.5),
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
                                     ),
-                                ],
-                              ),
-                              SizedBox(
-                                  height: ResponsiveHelper.hp(context, 0.8)),
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: Material(
-                                  color: Colors.transparent,
-                                  child: InkWell(
-                                    onTap: () =>
-                                        _showEditNameDialog(context, name),
-                                    borderRadius: BorderRadius.circular(
-                                      ResponsiveHelper.sp(context, 8),
-                                    ),
-                                    child: Container(
-                                      padding: EdgeInsets.symmetric(
-                                        horizontal:
-                                            ResponsiveHelper.wp(context, 2),
-                                        vertical:
-                                            ResponsiveHelper.hp(context, 0.4),
+                                  Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                      onTap: () =>
+                                          _showEditNameDialog(context, name),
+                                      borderRadius: BorderRadius.circular(
+                                        ResponsiveHelper.sp(context, 8),
                                       ),
-                                      decoration: BoxDecoration(
-                                        color:
-                                            _royalBlue.withValues(alpha: 0.08),
-                                        borderRadius: BorderRadius.circular(
-                                          ResponsiveHelper.sp(context, 6),
+                                      child: Container(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal:
+                                              ResponsiveHelper.wp(context, 2.5),
+                                          vertical:
+                                              ResponsiveHelper.hp(context, 0.4),
                                         ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            Icons.edit_outlined,
-                                            size: ResponsiveHelper.sp(
-                                                context, 13),
-                                            color: _royalBlue,
+                                        decoration: BoxDecoration(
+                                          color: _royalBlue
+                                              .withValues(alpha: 0.08),
+                                          borderRadius: BorderRadius.circular(
+                                            ResponsiveHelper.sp(context, 6),
                                           ),
-                                          SizedBox(
-                                            width:
-                                                ResponsiveHelper.wp(context, 1),
-                                          ),
-                                          Text(
-                                            'Ubah Nama',
-                                            style: TextStyle(
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.edit_outlined,
+                                              size: ResponsiveHelper.sp(
+                                                  context, 12),
                                               color: _royalBlue,
-                                              fontSize: ResponsiveHelper.sp(
-                                                  context, 11),
-                                              fontWeight: FontWeight.w600,
                                             ),
-                                          ),
-                                        ],
+                                            SizedBox(
+                                              width: ResponsiveHelper.wp(
+                                                  context, 1),
+                                            ),
+                                            Text(
+                                              'Ubah Nama',
+                                              style: TextStyle(
+                                                color: _royalBlue,
+                                                fontSize: ResponsiveHelper.sp(
+                                                    context, 11),
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              ),
-                              SizedBox(
-                                  height: ResponsiveHelper.hp(context, 0.6)),
-                              Text(
-                                user?.email ?? 'Email tidak tersedia',
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: const Color(0xFF788397),
-                                  fontSize: ResponsiveHelper.sp(context, 13),
-                                ),
+                                ],
                               ),
                             ],
                           ),
