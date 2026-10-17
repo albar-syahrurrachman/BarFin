@@ -3,13 +3,42 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:albarfin_ai/helpers/data_error_mapper.dart';
+import 'package:albarfin_ai/helpers/date_formatter.dart';
 import 'package:albarfin_ai/helpers/rupiah_input_formatter.dart';
 import 'package:albarfin_ai/helpers/transaction_category_filter.dart';
 
 void main() {
+  setUpAll(() => initializeDateFormatting('id_ID'));
+
+  group('DateFormatter', () {
+    test('formats long and short dates with Indonesian day and month names',
+        () {
+      final date = DateTime(2026, 10, 17);
+
+      expect(DateFormatter.formatLong(date), 'Sabtu, 17 Okt 2026');
+      expect(DateFormatter.formatShort(date), '17 Okt 2026');
+    });
+
+    test('parses yyyy-MM-dd into a local date without shifting the day', () {
+      final date = DateFormatter.parseDate('2026-10-17');
+
+      expect(date, DateTime(2026, 10, 17));
+      expect(date!.isUtc, isFalse);
+      expect(date.year, 2026);
+      expect(date.month, 10);
+      expect(date.day, 17);
+    });
+
+    test('rejects malformed and impossible calendar dates', () {
+      expect(DateFormatter.parseDate('2026-1-17'), isNull);
+      expect(DateFormatter.parseDate('2026-02-30'), isNull);
+    });
+  });
+
   group('RupiahInputFormatter', () {
     const formatter = RupiahInputFormatter();
 

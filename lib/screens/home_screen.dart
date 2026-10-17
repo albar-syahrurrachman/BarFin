@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:albarfin_ai/helpers/auth_error_mapper.dart';
 import 'package:albarfin_ai/helpers/data_error_mapper.dart';
+import 'package:albarfin_ai/helpers/date_formatter.dart';
 import 'package:albarfin_ai/helpers/responsive_helper.dart';
 
 import '../services/excel_service.dart';
@@ -223,10 +224,54 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   String _formatDate(dynamic value) {
-    final date = DateTime.tryParse(value?.toString() ?? '');
+    final date = DateFormatter.parseDate(value?.toString());
     if (date == null) return 'Tanggal tidak tersedia';
-    return '${date.day.toString().padLeft(2, '0')}/'
-        '${date.month.toString().padLeft(2, '0')}/${date.year}';
+    return DateFormatter.formatShort(date);
+  }
+
+  Future<void> _openTransaction(
+    Map<String, dynamic> transaction,
+  ) async {
+    final result = await Navigator.push<Object?>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AddTransactionScreen(existing: transaction),
+      ),
+    );
+    if (!mounted || result == null) return;
+    await _fetchTransactions();
+    if (!mounted || result is! TransactionDeleteResult) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('Transaksi dihapus'),
+        duration: const Duration(seconds: 6),
+        action: SnackBarAction(
+          label: 'Urungkan',
+          onPressed: () {
+            if (mounted) _undoDeletedTransaction(result.transaction);
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _undoDeletedTransaction(
+    Map<String, dynamic> transaction,
+  ) async {
+    try {
+      await _supabase
+          .from('transactions')
+          .insert(transaction)
+          .timeout(const Duration(seconds: 20));
+      if (mounted) await _fetchTransactions();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(DataErrorMapper.messageFor(error))),
+        );
+      }
+    }
   }
 
   IconData _categoryIcon(String category) {
@@ -437,26 +482,32 @@ class _HomeScreenState extends State<HomeScreen> {
         transaction['categories']?['name']?.toString() ?? 'Lainnya';
     final categoryColor = _categoryColor(category);
 
-    return Container(
-      margin: EdgeInsets.only(bottom: ResponsiveHelper.hp(context, 1.25)),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE8EDF5)),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF1E3A8A).withValues(alpha: 0.045),
-            blurRadius: ResponsiveHelper.sp(context, 14),
-            offset: Offset(0, ResponsiveHelper.hp(context, 0.6)),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius:
+            BorderRadius.circular(ResponsiveHelper.sp(context, 16)),
+        onTap: () => _openTransaction(transaction),
+        child: Container(
+          margin: EdgeInsets.only(bottom: ResponsiveHelper.hp(context, 1.25)),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE8EDF5)),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF1E3A8A).withValues(alpha: 0.045),
+                blurRadius: ResponsiveHelper.sp(context, 14),
+                offset: Offset(0, ResponsiveHelper.hp(context, 0.6)),
+              ),
+            ],
           ),
-        ],
-      ),
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: ResponsiveHelper.wp(context, 3.2),
-          vertical: ResponsiveHelper.hp(context, 1.6),
-        ),
-        child: Row(
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: ResponsiveHelper.wp(context, 3.2),
+              vertical: ResponsiveHelper.hp(context, 1.6),
+            ),
+            child: Row(
           children: [
             Container(
               width: ResponsiveHelper.wp(context, 11.7)
@@ -518,6 +569,8 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ],
+            ),
+          ),
         ),
       ),
     );

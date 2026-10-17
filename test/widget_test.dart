@@ -9,6 +9,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:albarfin_ai/main.dart';
@@ -21,6 +22,8 @@ import 'package:albarfin_ai/screens/reset_password_screen.dart';
 import 'package:albarfin_ai/screens/splash_screen.dart';
 
 void main() {
+  setUpAll(() => initializeDateFormatting('id_ID'));
+
   test('auth error mapper distinguishes same and weak passwords', () {
     expect(
       AuthErrorMapper.messageFor(
@@ -63,6 +66,174 @@ void main() {
     expect(find.text('Kategori'), findsOneWidget);
     expect(find.text('Tanggal'), findsOneWidget);
     expect(find.text('Simpan'), findsOneWidget);
+  });
+
+  testWidgets('empty add form returns without asking to discard',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => const AddTransactionScreen(),
+                ),
+              ),
+              child: const Text('Open add form'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open add form'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Buang perubahan?'), findsNothing);
+    expect(find.text('Open add form'), findsOneWidget);
+  });
+
+  testWidgets('add form asks to discard entered data for system and app back',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => const AddTransactionScreen(),
+                ),
+              ),
+              child: const Text('Open add form'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open add form'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, '100');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Buang perubahan?'), findsOneWidget);
+    await tester.tap(find.text('Lanjut mengedit'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Buang perubahan?'), findsOneWidget);
+  });
+
+  testWidgets('edit transaction asks for deletion confirmation',
+      (WidgetTester tester) async {
+    final navigatorKey = GlobalKey<NavigatorState>();
+    const transaction = {
+      'id': 'transaction-id',
+      'user_id': 'user-id',
+      'category_id': 'category-id',
+      'amount': 50000,
+      'type': 'expense',
+      'note': 'Belanja',
+      'transaction_date': '2026-10-17',
+      'created_at': '2026-10-17T00:00:00Z',
+    };
+
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navigatorKey,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      const AddTransactionScreen(existing: transaction),
+                ),
+              ),
+              child: const Text('Open edit form'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open edit form'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Hapus transaksi'));
+    await tester.tap(find.text('Hapus transaksi'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hapus transaksi?'), findsOneWidget);
+    expect(find.text('Tindakan ini tidak dapat dibatalkan.'), findsOneWidget);
+    expect(find.text('Batal'), findsOneWidget);
+    expect(find.text('Hapus'), findsOneWidget);
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hapus transaksi?'), findsNothing);
+  });
+
+  testWidgets('edit transaction confirms discarding unsaved changes',
+      (WidgetTester tester) async {
+    final navigatorKey = GlobalKey<NavigatorState>();
+    const transaction = {
+      'id': 'transaction-id',
+      'user_id': 'user-id',
+      'category_id': 'category-id',
+      'amount': 50000,
+      'type': 'expense',
+      'note': 'Belanja',
+      'transaction_date': '2026-10-17',
+      'created_at': '2026-10-17T00:00:00Z',
+    };
+
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navigatorKey,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      const AddTransactionScreen(existing: transaction),
+                ),
+              ),
+              child: const Text('Open edit form'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open edit form'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(1), 'Catatan baru');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Buang perubahan?'), findsOneWidget);
+    expect(find.text('Lanjut mengedit'), findsOneWidget);
+    expect(find.text('Buang'), findsOneWidget);
+
+    await tester.tap(find.text('Lanjut mengedit'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ubah Transaksi'), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Buang'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open edit form'), findsOneWidget);
   });
 
   testWidgets('auth screen switches from login to registration',

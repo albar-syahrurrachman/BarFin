@@ -1,13 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../helpers/date_formatter.dart';
 import '../helpers/data_error_mapper.dart';
 import '../helpers/responsive_helper.dart';
 import '../helpers/rupiah_input_formatter.dart';
 import '../helpers/transaction_category_filter.dart';
 
+class TransactionDeleteResult {
+  const TransactionDeleteResult(this.transaction);
+
+  final Map<String, dynamic> transaction;
+}
+
 class AddTransactionScreen extends StatefulWidget {
-  const AddTransactionScreen({super.key});
+  const AddTransactionScreen({super.key, this.existing});
+
+  final Map<String, dynamic>? existing;
 
   @override
   State<AddTransactionScreen> createState() => _AddTransactionScreenState();
@@ -29,6 +38,44 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   bool _isSaving = false;
   bool _isLoadingCategories = true;
   String? _categoryLoadError;
+  bool _isDeleting = false;
+  bool _showingDiscardDialog = false;
+  bool _discardConfirmed = false;
+
+  bool get _isDirty {
+    final existing = widget.existing;
+    if (existing == null) {
+      return _amountController.text.isNotEmpty ||
+          _descriptionController.text.trim().isNotEmpty ||
+          _selectedCategoryId != null;
+    }
+    final originalAmount = _formatAmount(existing['amount']);
+    final originalDate = DateFormatter.parseDate(
+      existing['transaction_date']?.toString(),
+    );
+    return _type != existing['type'] ||
+        _amountController.text != originalAmount ||
+        _descriptionController.text != (existing['note']?.toString() ?? '') ||
+        _selectedCategoryId != existing['category_id']?.toString() ||
+        originalDate == null ||
+        !_sameDate(_transactionDate, originalDate);
+  }
+
+  static bool _sameDate(DateTime first, DateTime second) {
+    return first.year == second.year &&
+        first.month == second.month &&
+        first.day == second.day;
+  }
+
+  static String _formatAmount(dynamic value) {
+    final amount = value is num ? value.toInt() : int.tryParse('$value');
+    if (amount == null) return '';
+    final digits = amount.toString();
+    return digits.replaceAllMapped(
+      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
+      (match) => '${match[1]}.',
+    );
+  }
 
   @override
   void dispose() {
@@ -40,14 +87,30 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   @override
   void initState() {
     super.initState();
+    _amountController.addListener(_onFormValueChanged);
+    _descriptionController.addListener(_onFormValueChanged);
+    final existing = widget.existing;
+    if (existing != null) {
+      _type = existing['type']?.toString() ?? 'expense';
+      _amountController.text = _formatAmount(existing['amount']);
+      _descriptionController.text = existing['note']?.toString() ?? '';
+      _selectedCategoryId = existing['category_id']?.toString();
+      _transactionDate = DateFormatter.parseDate(
+            existing['transaction_date']?.toString(),
+          ) ??
+          DateUtils.dateOnly(DateTime.now());
+    }
     _loadCategories();
+  }
+
+  void _onFormValueChanged() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _loadCategories() async {
     setState(() {
       _isLoadingCategories = true;
       _categoryLoadError = null;
-      _selectedCategoryId = null;
     });
     try {
       final response = await Supabase.instance.client
@@ -57,6 +120,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       if (!mounted) return;
       setState(() {
         _categories = List<Map<String, dynamic>>.from(response);
+        if (_selectedCategoryId != null &&
+            !_categories.any(
+              (category) =>
+                  category['id']?.toString() == _selectedCategoryId &&
+                  category['type'] == _type,
+            )) {
+          _selectedCategoryId = null;
+        }
       });
     } catch (error) {
       if (!mounted) return;
@@ -99,7 +170,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   }
 
   Future<void> _saveTransaction() async {
-    if (_isSaving) return;
+    if (_isSaving || _isDeleting) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
     final supabase = Supabase.instance.client;
@@ -126,7 +197,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
     setState(() => _isSaving = true);
     try {
-      await supabase.from('transactions').insert({
+      final payload = {
         'user_id': user.id,
         'amount': amount,
         'type': type,
@@ -136,9 +207,56 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             '${transactionDate.year.toString().padLeft(4, '0')}-'
                 '${transactionDate.month.toString().padLeft(2, '0')}-'
                 '${transactionDate.day.toString().padLeft(2, '0')}',
-      }).timeout(const Duration(seconds: 20));
+      };
+
+      if (widget.existing == null) {
+        await supabase
+            .from('transactions')
+            .insert(payload)
+            .timeout(const Duration(seconds: 20));
+      } else {
+        final transactionId = widget.existing!['id']?.toString();
+        if (transactionId == null || transactionId.isEmpty) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Transaksi tidak ditemukan. Muat ulang daftar.',
+                ),
+              ),
+            );
+          }
+          return;
+        }
+        final updatedRows = await supabase
+            .from('transactions')
+            .update({
+              'amount': amount,
+              'type': type,
+              'note': note,
+              'category_id': categoryId,
+              'transaction_date': payload['transaction_date'],
+            })
+            .eq('id', transactionId)
+            .eq('user_id', user.id)
+            .select()
+            .timeout(const Duration(seconds: 20));
+        if (updatedRows.isEmpty) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Transaksi tidak ditemukan. Muat ulang daftar.',
+                ),
+              ),
+            );
+          }
+          return;
+        }
+      }
 
       if (mounted) {
+        _discardConfirmed = true;
         Navigator.pop(context, true);
       }
     } catch (error) {
@@ -151,6 +269,210 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       if (mounted) {
         setState(() => _isSaving = false);
       }
+    }
+  }
+
+  Future<bool> _confirmDiscard() async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            backgroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(
+                ResponsiveHelper.sp(dialogContext, 18),
+              ),
+            ),
+            title: Text(
+              'Buang perubahan?',
+              style: TextStyle(
+                color: const Color(0xFF202A3B),
+                fontSize: ResponsiveHelper.sp(dialogContext, 18),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            actionsPadding: EdgeInsets.fromLTRB(
+              ResponsiveHelper.wp(dialogContext, 4),
+              0,
+              ResponsiveHelper.wp(dialogContext, 4),
+              ResponsiveHelper.hp(dialogContext, 1.5),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(
+                  'Lanjut mengedit',
+                  style: TextStyle(
+                    fontSize: ResponsiveHelper.sp(dialogContext, 14),
+                  ),
+                ),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFDC4654),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: ResponsiveHelper.wp(dialogContext, 4),
+                    vertical: ResponsiveHelper.hp(dialogContext, 1.2),
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(
+                      ResponsiveHelper.sp(dialogContext, 10),
+                    ),
+                  ),
+                ),
+                child: Text(
+                  'Buang',
+                  style: TextStyle(
+                    fontSize: ResponsiveHelper.sp(dialogContext, 14),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  Future<void> _onPopInvoked(bool didPop, Object? result) async {
+    if (didPop ||
+        !_isDirty ||
+        _isSaving ||
+        _isDeleting ||
+        _showingDiscardDialog) {
+      return;
+    }
+    _showingDiscardDialog = true;
+    final shouldDiscard = await _confirmDiscard();
+    if (!mounted) return;
+    _showingDiscardDialog = false;
+    if (shouldDiscard) {
+      setState(() => _discardConfirmed = true);
+      Navigator.pop(context);
+    }
+  }
+
+  Future<void> _deleteTransaction() async {
+    if (widget.existing == null || _isDeleting || _isSaving) return;
+
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(
+            ResponsiveHelper.sp(dialogContext, 18),
+          ),
+        ),
+        title: Text(
+          'Hapus transaksi?',
+          style: TextStyle(
+            color: const Color(0xFF202A3B),
+            fontSize: ResponsiveHelper.sp(dialogContext, 18),
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        content: Text(
+          'Tindakan ini tidak dapat dibatalkan.',
+          style: TextStyle(
+            color: const Color(0xFF788397),
+            fontSize: ResponsiveHelper.sp(dialogContext, 14),
+            height: 1.5,
+          ),
+        ),
+        actionsPadding: EdgeInsets.fromLTRB(
+          ResponsiveHelper.wp(dialogContext, 4),
+          0,
+          ResponsiveHelper.wp(dialogContext, 4),
+          ResponsiveHelper.hp(dialogContext, 1.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(
+              'Batal',
+              style: TextStyle(
+                fontSize: ResponsiveHelper.sp(dialogContext, 14),
+              ),
+            ),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFDC4654),
+              padding: EdgeInsets.symmetric(
+                horizontal: ResponsiveHelper.wp(dialogContext, 4),
+                vertical: ResponsiveHelper.hp(dialogContext, 1.2),
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(
+                  ResponsiveHelper.sp(dialogContext, 10),
+                ),
+              ),
+            ),
+            child: Text(
+              'Hapus',
+              style: TextStyle(
+                fontSize: ResponsiveHelper.sp(dialogContext, 14),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || shouldDelete != true) return;
+
+    final supabase = Supabase.instance.client;
+    final user = supabase.auth.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Sesi berakhir. Silakan masuk lagi.')),
+      );
+      return;
+    }
+    final transactionId = widget.existing!['id']?.toString();
+    if (transactionId == null || transactionId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Transaksi tidak ditemukan. Muat ulang daftar.'),
+        ),
+      );
+      return;
+    }
+
+    final originalTransaction = Map<String, dynamic>.from(widget.existing!)
+      ..remove('categories');
+    setState(() => _isDeleting = true);
+    try {
+      final deletedRows = await supabase
+          .from('transactions')
+          .delete()
+          .eq('id', transactionId)
+          .eq('user_id', user.id)
+          .select('id')
+          .timeout(const Duration(seconds: 20));
+
+      if (deletedRows.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Transaksi tidak ditemukan. Muat ulang daftar.'),
+            ),
+          );
+        }
+        return;
+      }
+      if (mounted) {
+        _discardConfirmed = true;
+        Navigator.pop(context, TransactionDeleteResult(originalTransaction));
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(DataErrorMapper.messageFor(error))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isDeleting = false);
     }
   }
 
@@ -265,183 +587,220 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final dateLabel = MaterialLocalizations.of(context).formatMediumDate(
-      _transactionDate,
-    );
+    final dateLabel = DateFormatter.formatLong(_transactionDate);
     final canSave = !_isSaving &&
+        !_isDeleting &&
         !_isLoadingCategories &&
         _categoryLoadError == null &&
         _selectedCategoryId != null;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        title: const Text('Input Transaksi Manual'),
+    return PopScope(
+      canPop: (!_isDirty || _discardConfirmed) && !_isSaving && !_isDeleting,
+      onPopInvokedWithResult: _onPopInvoked,
+      child: Scaffold(
         backgroundColor: const Color(0xFFF8FAFC),
-        foregroundColor: const Color(0xFF202A3B),
-      ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: EdgeInsets.all(ResponsiveHelper.wp(context, 4.3)),
-          children: [
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(
-                  value: 'expense',
-                  label: Text('Pengeluaran'),
-                  icon: Icon(Icons.arrow_downward),
+        appBar: AppBar(
+          title: Text(
+            widget.existing == null
+                ? 'Input Transaksi Manual'
+                : 'Ubah Transaksi',
+          ),
+          backgroundColor: const Color(0xFFF8FAFC),
+          foregroundColor: const Color(0xFF202A3B),
+        ),
+        body: Form(
+          key: _formKey,
+          child: ListView(
+            padding: EdgeInsets.all(ResponsiveHelper.wp(context, 4.3)),
+            children: [
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(
+                    value: 'expense',
+                    label: Text('Pengeluaran'),
+                    icon: Icon(Icons.arrow_downward),
+                  ),
+                  ButtonSegment(
+                    value: 'income',
+                    label: Text('Pemasukan'),
+                    icon: Icon(Icons.arrow_upward),
+                  ),
+                ],
+                selected: {_type},
+                showSelectedIcon: false,
+                style: ButtonStyle(
+                  backgroundColor: WidgetStateProperty.resolveWith((states) {
+                    if (!states.contains(WidgetState.selected)) {
+                      return Colors.white;
+                    }
+                    return _type == 'expense'
+                        ? const Color(0xFFFEE2E2)
+                        : const Color(0xFFD1FAE5);
+                  }),
+                  foregroundColor: WidgetStateProperty.resolveWith((states) {
+                    if (!states.contains(WidgetState.selected)) {
+                      return const Color(0xFF647084);
+                    }
+                    return _type == 'expense' ? _expenseColor : _incomeColor;
+                  }),
+                  side: WidgetStateProperty.resolveWith((states) {
+                    if (states.contains(WidgetState.selected)) {
+                      return BorderSide(
+                        color:
+                            _type == 'expense' ? _expenseColor : _incomeColor,
+                      );
+                    }
+                    return const BorderSide(color: Color(0xFFDCE2EC));
+                  }),
+                  shape: WidgetStateProperty.all(
+                    RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                          ResponsiveHelper.sp(context, 12)),
+                    ),
+                  ),
                 ),
-                ButtonSegment(
-                  value: 'income',
-                  label: Text('Pemasukan'),
-                  icon: Icon(Icons.arrow_upward),
+                onSelectionChanged: (selection) {
+                  setState(() {
+                    _type = selection.first;
+                    _selectedCategoryId = null;
+                  });
+                },
+              ),
+              SizedBox(height: ResponsiveHelper.hp(context, 2.5)),
+              TextFormField(
+                controller: _amountController,
+                keyboardType: TextInputType.number,
+                inputFormatters: const [RupiahInputFormatter()],
+                validator: _validateAmount,
+                decoration: const InputDecoration(
+                  labelText: 'Nominal',
+                  prefixIcon: Icon(Icons.payments_outlined),
+                  prefixText: 'Rp ',
+                ),
+              ),
+              SizedBox(height: ResponsiveHelper.hp(context, 2)),
+              TextFormField(
+                controller: _descriptionController,
+                textCapitalization: TextCapitalization.sentences,
+                maxLines: 3,
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Keterangan tidak boleh kosong'
+                    : null,
+                decoration: const InputDecoration(
+                  labelText: 'Keterangan / Catatan',
+                  prefixIcon: Icon(Icons.notes),
+                  alignLabelWithHint: true,
+                ),
+              ),
+              SizedBox(height: ResponsiveHelper.hp(context, 2)),
+              _categoryField(context),
+              SizedBox(height: ResponsiveHelper.hp(context, 2)),
+              InkWell(
+                onTap: _selectDate,
+                borderRadius:
+                    BorderRadius.circular(ResponsiveHelper.sp(context, 12)),
+                child: InputDecorator(
+                  decoration: const InputDecoration(
+                    labelText: 'Tanggal',
+                    prefixIcon: Icon(Icons.calendar_today),
+                    suffixIcon: Icon(Icons.edit_calendar_outlined),
+                  ),
+                  child: Text(dateLabel),
+                ),
+              ),
+              SizedBox(height: ResponsiveHelper.hp(context, 3)),
+              Semantics(
+                button: true,
+                enabled: canSave,
+                label: _isSaving ? 'Menyimpan' : 'Simpan',
+                child: Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [_brightIndigo, _royalBlue],
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                    ),
+                    borderRadius:
+                        BorderRadius.circular(ResponsiveHelper.sp(context, 12)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _brightIndigo.withValues(alpha: 0.25),
+                        blurRadius: 16,
+                        offset: Offset(0, ResponsiveHelper.hp(context, 0.9)),
+                      ),
+                    ],
+                  ),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(
+                          ResponsiveHelper.sp(context, 12)),
+                      onTap: canSave ? _saveTransaction : null,
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          vertical: ResponsiveHelper.hp(context, 2),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (_isSaving)
+                              SizedBox.square(
+                                dimension: ResponsiveHelper.sp(context, 18),
+                                child: const CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            else
+                              const Icon(Icons.save_outlined,
+                                  color: Colors.white),
+                            SizedBox(width: ResponsiveHelper.wp(context, 2.4)),
+                            Text(
+                              _isSaving ? 'Menyimpan...' : 'Simpan',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              if (widget.existing != null) ...[
+                SizedBox(height: ResponsiveHelper.hp(context, 2)),
+                OutlinedButton(
+                  onPressed:
+                      _isSaving || _isDeleting ? null : _deleteTransaction,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: _expenseColor,
+                    side: BorderSide(
+                      color: _expenseColor,
+                      width: ResponsiveHelper.sp(context, 1),
+                    ),
+                    padding: EdgeInsets.symmetric(
+                      vertical: ResponsiveHelper.hp(context, 1.8),
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                        ResponsiveHelper.sp(context, 12),
+                      ),
+                    ),
+                  ),
+                  child: Text(
+                    _isDeleting ? 'Menghapus...' : 'Hapus transaksi',
+                    style: TextStyle(
+                      fontSize: ResponsiveHelper.sp(context, 14),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ],
-              selected: {_type},
-              showSelectedIcon: false,
-              style: ButtonStyle(
-                backgroundColor: WidgetStateProperty.resolveWith((states) {
-                  if (!states.contains(WidgetState.selected)) {
-                    return Colors.white;
-                  }
-                  return _type == 'expense'
-                      ? const Color(0xFFFEE2E2)
-                      : const Color(0xFFD1FAE5);
-                }),
-                foregroundColor: WidgetStateProperty.resolveWith((states) {
-                  if (!states.contains(WidgetState.selected)) {
-                    return const Color(0xFF647084);
-                  }
-                  return _type == 'expense' ? _expenseColor : _incomeColor;
-                }),
-                side: WidgetStateProperty.resolveWith((states) {
-                  if (states.contains(WidgetState.selected)) {
-                    return BorderSide(
-                      color: _type == 'expense' ? _expenseColor : _incomeColor,
-                    );
-                  }
-                  return const BorderSide(color: Color(0xFFDCE2EC));
-                }),
-                shape: WidgetStateProperty.all(
-                  RoundedRectangleBorder(
-                    borderRadius:
-                        BorderRadius.circular(ResponsiveHelper.sp(context, 12)),
-                  ),
-                ),
-              ),
-              onSelectionChanged: (selection) {
-                setState(() {
-                  _type = selection.first;
-                  _selectedCategoryId = null;
-                });
-              },
-            ),
-            SizedBox(height: ResponsiveHelper.hp(context, 2.5)),
-            TextFormField(
-              controller: _amountController,
-              keyboardType: TextInputType.number,
-              inputFormatters: const [RupiahInputFormatter()],
-              validator: _validateAmount,
-              decoration: const InputDecoration(
-                labelText: 'Nominal',
-                prefixIcon: Icon(Icons.payments_outlined),
-                prefixText: 'Rp ',
-              ),
-            ),
-            SizedBox(height: ResponsiveHelper.hp(context, 2)),
-            TextFormField(
-              controller: _descriptionController,
-              textCapitalization: TextCapitalization.sentences,
-              maxLines: 3,
-              validator: (value) => value == null || value.trim().isEmpty
-                  ? 'Keterangan tidak boleh kosong'
-                  : null,
-              decoration: const InputDecoration(
-                labelText: 'Keterangan / Catatan',
-                prefixIcon: Icon(Icons.notes),
-                alignLabelWithHint: true,
-              ),
-            ),
-            SizedBox(height: ResponsiveHelper.hp(context, 2)),
-            _categoryField(context),
-            SizedBox(height: ResponsiveHelper.hp(context, 2)),
-            InkWell(
-              onTap: _selectDate,
-              borderRadius:
-                  BorderRadius.circular(ResponsiveHelper.sp(context, 12)),
-              child: InputDecorator(
-                decoration: const InputDecoration(
-                  labelText: 'Tanggal',
-                  prefixIcon: Icon(Icons.calendar_today),
-                  suffixIcon: Icon(Icons.edit_calendar_outlined),
-                ),
-                child: Text(dateLabel),
-              ),
-            ),
-            SizedBox(height: ResponsiveHelper.hp(context, 3)),
-            Semantics(
-              button: true,
-              enabled: canSave,
-              label: _isSaving ? 'Menyimpan' : 'Simpan',
-              child: Container(
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [_brightIndigo, _royalBlue],
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                  ),
-                  borderRadius:
-                      BorderRadius.circular(ResponsiveHelper.sp(context, 12)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: _brightIndigo.withValues(alpha: 0.25),
-                      blurRadius: 16,
-                      offset: Offset(0, ResponsiveHelper.hp(context, 0.9)),
-                    ),
-                  ],
-                ),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius:
-                        BorderRadius.circular(ResponsiveHelper.sp(context, 12)),
-                    onTap: canSave ? _saveTransaction : null,
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        vertical: ResponsiveHelper.hp(context, 2),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          if (_isSaving)
-                            SizedBox.square(
-                              dimension: ResponsiveHelper.sp(context, 18),
-                              child: const CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          else
-                            const Icon(Icons.save_outlined,
-                                color: Colors.white),
-                          SizedBox(width: ResponsiveHelper.wp(context, 2.4)),
-                          Text(
-                            _isSaving ? 'Menyimpan...' : 'Simpan',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
