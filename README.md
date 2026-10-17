@@ -1,16 +1,74 @@
-# albarfin_ai
+# BarFin (Monorepo)
 
-A new Flutter project.
+Aplikasi pencatatan keuangan pribadi modern & profesional karya Albar Syahrurrachman, terintegrasi dengan Supabase Backend dan Next.js Web Admin Dashboard.
 
-## Getting Started
+---
 
-This project is a starting point for a Flutter application.
+## 📁 Struktur Monorepo
 
-A few resources to get you started if this is your first Flutter project:
+```text
+BarFin/
+├── BarFin_mobile/         # Aplikasi Mobile (Flutter Android & iOS)
+│   ├── android/
+│   ├── ios/
+│   ├── lib/               # Kode sumber Flutter
+│   ├── test/              # 32 widget & unit tests
+│   ├── pubspec.yaml
+│   └── ...
+├── BarFin_web/            # Web Admin Dashboard (Next.js 16 + Tailwind CSS v4)
+│   ├── src/
+│   │   └── app/           # Admin Dashboard Pages
+│   ├── package.json
+│   ├── supabase_admin_setup.sql
+│   └── ...
+├── docs/                  # Panduan & arsitektur proyek
+├── .gitignore
+└── README.md
+```
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+---
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## 📱 BarFin Mobile (Flutter)
+
+Aplikasi mobile untuk pengguna mencatat transaksi keuangan, scan struk AI, ekspor laporan Excel, dan status membership PRO.
+
+### Menjalankan Aplikasi Mobile
+```bash
+cd BarFin_mobile
+flutter pub get
+flutter run
+```
+
+### Pengujian & Analisis
+```bash
+cd BarFin_mobile
+flutter analyze
+flutter test
+```
+
+### Build APK Rilis
+```bash
+cd BarFin_mobile
+flutter build apk --release
+```
+
+---
+
+## 🌐 BarFin Web (Admin Dashboard)
+
+Dashboard admin internal untuk tracking metrik transaksi, manajemen pengguna, aktivasi cepat member PRO WhatsApp, serta monitoring kuota ekspor pengguna gratis.
+
+### Menjalankan Web Admin (Development)
+```bash
+cd BarFin_web
+npm install
+npm run dev
+```
+Akses di browser: `http://localhost:3000`
+
+### Build Web Admin (Production)
+```bash
+cd BarFin_web
+npm run build
+```
+Deploy gratis dengan 1-klik ke **Vercel**.

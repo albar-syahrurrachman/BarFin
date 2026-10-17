@@ -1,0 +1,714 @@
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import { supabase } from '@/lib/supabase';
+import {
+  Users,
+  Crown,
+  DollarSign,
+  ReceiptText,
+  Search,
+  CheckCircle2,
+  XCircle,
+  Copy,
+  LogOut,
+  RefreshCw,
+  Sparkles,
+  ShieldCheck,
+  TrendingUp,
+  Download,
+} from 'lucide-react';
+
+interface AdminStats {
+  total_users: number;
+  total_pro: number;
+  total_revenue: number;
+  total_transactions: number;
+  total_volume: number;
+}
+
+interface UserItem {
+  id: string;
+  email: string;
+  name: string;
+  created_at: string;
+  last_sign_in_at?: string;
+  is_premium: boolean;
+  export_count: number;
+  export_month?: string;
+}
+
+export default function AdminDashboardPage() {
+  const [session, setSession] = useState<unknown | null>(null);
+  const [isAdmin, setIsAdmin] = useState<boolean>(false);
+  const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(true);
+
+  // Login form states
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+
+  // Dashboard states
+  const [stats, setStats] = useState<AdminStats>({
+    total_users: 0,
+    total_pro: 0,
+    total_revenue: 0,
+    total_transactions: 0,
+    total_volume: 0,
+  });
+  const [users, setUsers] = useState<UserItem[]>([]);
+  const [isLoadingData, setIsLoadingData] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterType, setFilterType] = useState<'all' | 'pro' | 'free'>('all');
+
+  // Quick WhatsApp activator states
+  const [quickEmail, setQuickEmail] = useState('');
+  const [isActivatingQuick, setIsActivatingQuick] = useState(false);
+  const [quickResult, setQuickResult] = useState<{
+    success: boolean;
+    name?: string;
+    message: string;
+  } | null>(null);
+  const [copiedWa, setCopiedWa] = useState(false);
+
+  // Check auth session
+  useEffect(() => {
+    async function checkCurrentSession() {
+      try {
+        const { data } = await supabase.auth.getSession();
+        if (data.session) {
+          setSession(data.session);
+          if (data.session.user.email === 'albars2020@gmail.com') {
+            setIsAdmin(true);
+          } else {
+            setIsAdmin(false);
+          }
+        }
+      } finally {
+        setIsCheckingAuth(false);
+      }
+    }
+    checkCurrentSession();
+  }, []);
+
+  const loadDashboardData = useCallback(async () => {
+    setIsLoadingData(true);
+    try {
+      // 1. Load Stats
+      const { data: statsData, error: statsErr } = await supabase.rpc(
+        'get_admin_dashboard_stats'
+      );
+      if (!statsErr && statsData) {
+        setStats(statsData as AdminStats);
+      }
+
+      // 2. Load Users
+      const { data: usersData, error: usersErr } = await supabase.rpc(
+        'get_admin_users_list'
+      );
+      if (!usersErr && usersData) {
+        setUsers(usersData as UserItem[]);
+      }
+    } catch (err) {
+      console.error('Error loading admin data:', err);
+    } finally {
+      setIsLoadingData(false);
+    }
+  }, []);
+
+  // Fetch data on admin authenticated
+  useEffect(() => {
+    if (isAdmin) {
+      loadDashboardData();
+    }
+  }, [isAdmin, loadDashboardData]);
+
+  // Handle Login
+  async function handleLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setLoginError(null);
+    setIsLoggingIn(true);
+
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+
+      if (error) throw error;
+
+      if (data.user?.email !== 'albars2020@gmail.com') {
+        await supabase.auth.signOut();
+        setLoginError('Akses ditolak. Akun ini bukan Administrator BarFin.');
+        return;
+      }
+
+      setSession(data.session);
+      setIsAdmin(true);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Gagal masuk akun admin';
+      setLoginError(msg);
+    } finally {
+      setIsLoggingIn(false);
+    }
+  }
+
+  // Handle Logout
+  async function handleLogout() {
+    await supabase.auth.signOut();
+    setSession(null);
+    setIsAdmin(false);
+  }
+
+  // Handle Quick Activation for WhatsApp Buyer
+  async function handleQuickActivate(e: React.FormEvent) {
+    e.preventDefault();
+    if (!quickEmail.trim()) return;
+
+    setIsActivatingQuick(true);
+    setQuickResult(null);
+    setCopiedWa(false);
+
+    try {
+      const { data, error } = await supabase.rpc('admin_activate_by_email', {
+        target_email: quickEmail.trim(),
+      });
+
+      if (error) throw error;
+      setQuickResult(data as { success: boolean; name?: string; message: string });
+      if (data?.success) {
+        setQuickEmail('');
+        loadDashboardData();
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Terjadi kesalahan sistem';
+      setQuickResult({
+        success: false,
+        message: msg,
+      });
+    } finally {
+      setIsActivatingQuick(false);
+    }
+  }
+
+  // Handle Toggle PRO from table
+  async function handleTogglePro(userId: string, currentPro: boolean) {
+    const confirmMsg = currentPro
+      ? 'Yakin ingin mencabut status PRO dari pengguna ini?'
+      : 'Aktifkan status BarFin Premium seumur hidup untuk pengguna ini?';
+
+    if (!window.confirm(confirmMsg)) return;
+
+    try {
+      const { error } = await supabase.rpc('admin_set_user_pro', {
+        target_user_id: userId,
+        set_pro: !currentPro,
+      });
+      if (error) throw error;
+      loadDashboardData();
+    } catch (err) {
+      alert('Gagal memperbarui status: ' + (err instanceof Error ? err.message : String(err)));
+    }
+  }
+
+  // Copy WhatsApp Reply
+  function copyWaMessage(buyerName: string) {
+    const text = `Halo Kak ${buyerName}, terima kasih atas pembayarannya! 🙏✨\n\nAkun BarFin kamu sudah resmi kami aktifkan sebagai *BarFin Premium Lifetime (Seumur Hidup)* 👑.\n\nSilakan buka/restart aplikasi BarFin kamu untuk menikmati fitur ekspor Excel tanpa batas dan badge PRO di profil.\n\nSelamat mengelola keuangan dengan BarFin! 🚀`;
+    navigator.clipboard.writeText(text);
+    setCopiedWa(true);
+    setTimeout(() => setCopiedWa(false), 3000);
+  }
+
+  // Filtered users
+  const filteredUsers = users.filter((u) => {
+    const matchesQuery =
+      u.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      u.email.toLowerCase().includes(searchQuery.toLowerCase());
+    if (filterType === 'pro') return matchesQuery && u.is_premium;
+    if (filterType === 'free') return matchesQuery && !u.is_premium;
+    return matchesQuery;
+  });
+
+  // Export Users to CSV
+  function exportUsersCSV() {
+    if (users.length === 0) return;
+    const headers = ['ID', 'Nama', 'Email', 'Status', 'Tanggal Daftar', 'Sisa Kuota'];
+    const rows = users.map((u) => [
+      u.id,
+      `"${u.name}"`,
+      u.email,
+      u.is_premium ? 'PRO' : 'FREE',
+      u.created_at,
+      u.is_premium ? 'UNLIMITED' : `${3 - (u.export_count || 0)}x`,
+    ]);
+    const csvContent =
+      'data:text/csv;charset=utf-8,' +
+      [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `barfin_users_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
+  if (isCheckingAuth) {
+    return (
+      <div className="min-h-screen bg-[#0A1128] flex items-center justify-center text-white">
+        <RefreshCw className="w-8 h-8 animate-spin text-[#F59E0B]" />
+      </div>
+    );
+  }
+
+  // If not logged in or not admin, show Login screen
+  if (!session || !isAdmin) {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-[#0F1E3D] to-[#090D1A] flex items-center justify-center p-4">
+        <div className="w-full max-w-md bg-[#131E3A] border border-[#F59E0B]/30 rounded-2xl p-8 shadow-2xl backdrop-blur-sm">
+          <div className="text-center mb-8">
+            <div className="w-16 h-16 bg-[#F59E0B]/15 rounded-full flex items-center justify-center mx-auto mb-4 border border-[#F59E0B]/40">
+              <Crown className="w-8 h-8 text-[#F59E0B]" />
+            </div>
+            <h1 className="text-2xl font-bold text-white tracking-tight">BarFin Admin Panel</h1>
+            <p className="text-sm text-slate-400 mt-1">
+              Pusat Kontrol Bisnis & Manajemen Lisensi
+            </p>
+          </div>
+
+          {loginError && (
+            <div className="mb-6 p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-sm flex items-center gap-2">
+              <XCircle className="w-5 h-5 shrink-0" />
+              <span>{loginError}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleLogin} className="space-y-5">
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">
+                Email Administrator
+              </label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="albars2020@gmail.com"
+                className="w-full px-4 py-3 bg-[#0B132B] border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#F59E0B] focus:ring-1 focus:ring-[#F59E0B]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">
+                Kata Sandi
+              </label>
+              <input
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full px-4 py-3 bg-[#0B132B] border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#F59E0B] focus:ring-1 focus:ring-[#F59E0B]"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={isLoggingIn}
+              className="w-full py-3.5 bg-[#F59E0B] hover:bg-[#D97706] text-[#0A1128] font-bold rounded-xl transition duration-200 shadow-lg shadow-[#F59E0B]/20 flex items-center justify-center gap-2 disabled:opacity-50"
+            >
+              {isLoggingIn ? (
+                <RefreshCw className="w-5 h-5 animate-spin" />
+              ) : (
+                <>
+                  <ShieldCheck className="w-5 h-5" />
+                  <span>Masuk ke Dashboard Admin</span>
+                </>
+              )}
+            </button>
+          </form>
+
+          <p className="mt-8 text-center text-xs text-slate-500">
+            Akses dibatasi secara ketat hanya untuk pemilik akun BarFin.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // Admin Dashboard View
+  const conversionRate =
+    stats.total_users > 0
+      ? ((stats.total_pro / stats.total_users) * 100).toFixed(1)
+      : '0';
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-[#0B132B] to-[#080D1A] text-slate-100">
+      {/* Top Navigation */}
+      <header className="border-b border-slate-800 bg-[#0F1E3D]/80 backdrop-blur-md sticky top-0 z-30">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#F59E0B]/15 border border-[#F59E0B]/40 flex items-center justify-center">
+              <Crown className="w-5 h-5 text-[#F59E0B]" />
+            </div>
+            <div>
+              <span className="font-bold text-lg text-white">BarFin</span>
+              <span className="ml-2 text-xs px-2 py-0.5 rounded-full bg-[#F59E0B]/20 text-[#F59E0B] font-semibold border border-[#F59E0B]/30">
+                ADMIN
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <button
+              onClick={loadDashboardData}
+              disabled={isLoadingData}
+              title="Perbarui Data"
+              className="p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition"
+            >
+              <RefreshCw className={`w-5 h-5 ${isLoadingData ? 'animate-spin' : ''}`} />
+            </button>
+            <div className="hidden sm:block text-right">
+              <p className="text-xs text-slate-400">Masuk sebagai Owner</p>
+              <p className="text-xs font-semibold text-white">albars2020@gmail.com</p>
+            </div>
+            <button
+              onClick={handleLogout}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 text-xs font-semibold border border-red-500/30 transition"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>Keluar</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        {/* Metric Cards */}
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* Card 1: Total Users */}
+          <div className="bg-[#131E3A] border border-slate-800 p-5 rounded-2xl shadow-sm">
+            <div className="flex items-center justify-between">
+              <span className="text-xs uppercase font-bold text-slate-400 tracking-wider">
+                Total Pengguna
+              </span>
+              <div className="w-9 h-9 rounded-lg bg-blue-500/15 flex items-center justify-center text-blue-400">
+                <Users className="w-5 h-5" />
+              </div>
+            </div>
+            <p className="text-3xl font-extrabold text-white mt-3">{stats.total_users}</p>
+            <p className="text-xs text-slate-400 mt-1">Akun terdaftar di database</p>
+          </div>
+
+          {/* Card 2: Total PRO Members */}
+          <div className="bg-[#131E3A] border border-[#F59E0B]/30 p-5 rounded-2xl shadow-sm relative overflow-hidden">
+            <div className="flex items-center justify-between">
+              <span className="text-xs uppercase font-bold text-[#F59E0B] tracking-wider">
+                Member PRO Aktif
+              </span>
+              <div className="w-9 h-9 rounded-lg bg-[#F59E0B]/15 flex items-center justify-center text-[#F59E0B]">
+                <Crown className="w-5 h-5" />
+              </div>
+            </div>
+            <p className="text-3xl font-extrabold text-[#F59E0B] mt-3">{stats.total_pro}</p>
+            <div className="flex items-center gap-1 text-xs text-emerald-400 mt-1 font-medium">
+              <TrendingUp className="w-3.5 h-3.5" />
+              <span>Konversi: {conversionRate}%</span>
+            </div>
+          </div>
+
+          {/* Card 3: Total Omzet Penjualan */}
+          <div className="bg-[#131E3A] border border-slate-800 p-5 rounded-2xl shadow-sm">
+            <div className="flex items-center justify-between">
+              <span className="text-xs uppercase font-bold text-slate-400 tracking-wider">
+                Total Omzet Penjualan
+              </span>
+              <div className="w-9 h-9 rounded-lg bg-emerald-500/15 flex items-center justify-center text-emerald-400">
+                <DollarSign className="w-5 h-5" />
+              </div>
+            </div>
+            <p className="text-3xl font-extrabold text-emerald-400 mt-3">
+              Rp {stats.total_revenue.toLocaleString('id-ID')}
+            </p>
+            <p className="text-xs text-slate-400 mt-1">Dari {stats.total_pro} lisensi seumur hidup</p>
+          </div>
+
+          {/* Card 4: Total Transaksi Keuangan */}
+          <div className="bg-[#131E3A] border border-slate-800 p-5 rounded-2xl shadow-sm">
+            <div className="flex items-center justify-between">
+              <span className="text-xs uppercase font-bold text-slate-400 tracking-wider">
+                Transaksi Dicatat
+              </span>
+              <div className="w-9 h-9 rounded-lg bg-indigo-500/15 flex items-center justify-center text-indigo-400">
+                <ReceiptText className="w-5 h-5" />
+              </div>
+            </div>
+            <p className="text-3xl font-extrabold text-white mt-3">
+              {stats.total_transactions}
+            </p>
+            <p className="text-xs text-slate-400 mt-1">Aktivitas keuangan pengguna</p>
+          </div>
+        </section>
+
+        {/* Quick WhatsApp Buyer Activator */}
+        <section className="bg-gradient-to-r from-[#172554] via-[#1E3A8A]/70 to-[#0F1E3D] border border-blue-500/30 rounded-2xl p-6 shadow-xl">
+          <div className="flex items-center gap-2 mb-2 text-[#F59E0B]">
+            <Sparkles className="w-5 h-5" />
+            <h2 className="text-lg font-bold text-white">
+              Aktivasi Cepat Pembeli WhatsApp (5 Detik)
+            </h2>
+          </div>
+          <p className="text-sm text-slate-300 mb-5">
+            Ada pembeli transfer via WhatsApp? Masukkan email mereka di bawah untuk langsung
+            mengaktifkan lisensi PRO Lifetime tanpa perlu sentuh SQL atau database.
+          </p>
+
+          <form onSubmit={handleQuickActivate} className="flex flex-col sm:flex-row gap-3">
+            <input
+              type="email"
+              required
+              value={quickEmail}
+              onChange={(e) => setQuickEmail(e.target.value)}
+              placeholder="Ketik email pembeli (contoh: pembeli@gmail.com)..."
+              className="flex-1 px-4 py-3 bg-[#0B132B]/90 border border-blue-400/40 rounded-xl text-white placeholder-slate-400 focus:outline-none focus:border-[#F59E0B]"
+            />
+            <button
+              type="submit"
+              disabled={isActivatingQuick}
+              className="px-6 py-3 bg-[#F59E0B] hover:bg-[#D97706] text-[#0A1128] font-bold rounded-xl transition duration-150 flex items-center justify-center gap-2 shadow-lg disabled:opacity-50"
+            >
+              {isActivatingQuick ? (
+                <RefreshCw className="w-5 h-5 animate-spin" />
+              ) : (
+                <>
+                  <Crown className="w-4 h-4" />
+                  <span>Jadikan Member PRO 👑</span>
+                </>
+              )}
+            </button>
+          </form>
+
+          {/* Result Alert with 1-Click WhatsApp Copy */}
+          {quickResult && (
+            <div
+              className={`mt-4 p-4 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
+                quickResult.success
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                  : 'bg-red-500/10 border-red-500/30 text-red-300'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                {quickResult.success ? (
+                  <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+                ) : (
+                  <XCircle className="w-5 h-5 text-red-400 shrink-0" />
+                )}
+                <div>
+                  <span className="font-semibold">{quickResult.message}</span>
+                  {quickResult.name && (
+                    <span className="ml-2 text-xs text-slate-300">
+                      (Nama Pengguna: <strong>{quickResult.name}</strong>)
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {quickResult.success && (
+                <button
+                  onClick={() => copyWaMessage(quickResult.name || 'Pengguna')}
+                  className="px-3.5 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-slate-950 text-xs font-bold rounded-lg flex items-center gap-1.5 transition shrink-0"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>{copiedWa ? 'Tersalin!' : 'Salin Pesan Balasan WA'}</span>
+                </button>
+              )}
+            </div>
+          )}
+        </section>
+
+        {/* User Management Table */}
+        <section className="bg-[#131E3A] border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+          {/* Table Header Controls */}
+          <div className="p-5 border-b border-slate-800 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+            <div>
+              <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                <span>Daftar Pengguna & Status Lisensi</span>
+                <span className="text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                  {filteredUsers.length} pengguna
+                </span>
+              </h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Kelola status PRO dan sisa kuota ekspor bulanan masing-masing pengguna
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              {/* Search bar */}
+              <div className="relative flex-1 sm:w-64">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Cari nama atau email..."
+                  className="w-full pl-9 pr-4 py-2 bg-[#0B132B] border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#F59E0B]"
+                />
+              </div>
+
+              {/* Filter Tabs */}
+              <div className="flex bg-[#0B132B] p-1 rounded-xl border border-slate-700 text-xs">
+                <button
+                  onClick={() => setFilterType('all')}
+                  className={`px-3 py-1.5 rounded-lg transition font-medium ${
+                    filterType === 'all'
+                      ? 'bg-blue-600 text-white'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Semua
+                </button>
+                <button
+                  onClick={() => setFilterType('pro')}
+                  className={`px-3 py-1.5 rounded-lg transition font-medium ${
+                    filterType === 'pro'
+                      ? 'bg-[#F59E0B] text-[#0A1128] font-bold'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  👑 PRO
+                </button>
+                <button
+                  onClick={() => setFilterType('free')}
+                  className={`px-3 py-1.5 rounded-lg transition font-medium ${
+                    filterType === 'free'
+                      ? 'bg-slate-700 text-white'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Free
+                </button>
+              </div>
+
+              {/* Export to CSV button */}
+              <button
+                onClick={exportUsersCSV}
+                title="Unduh CSV"
+                className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl border border-slate-700 transition flex items-center gap-1.5 text-xs font-semibold"
+              >
+                <Download className="w-4 h-4" />
+                <span className="hidden sm:inline">CSV</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Table */}
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm text-slate-300">
+              <thead className="bg-[#0B132B] text-xs uppercase tracking-wider text-slate-400 border-b border-slate-800">
+                <tr>
+                  <th className="py-3.5 px-5 font-semibold">Pengguna</th>
+                  <th className="py-3.5 px-5 font-semibold">Status Lisensi</th>
+                  <th className="py-3.5 px-5 font-semibold">Sisa Kuota Ekspor</th>
+                  <th className="py-3.5 px-5 font-semibold">Terdaftar</th>
+                  <th className="py-3.5 px-5 font-semibold text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/60">
+                {filteredUsers.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-12 text-center text-slate-500">
+                      Tidak ada pengguna yang cocok dengan kriteria pencarian.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredUsers.map((u) => {
+                    const remainingQuota = 3 - (u.export_count || 0);
+                    return (
+                      <tr
+                        key={u.id}
+                        className="hover:bg-slate-800/30 transition duration-150"
+                      >
+                        {/* Name & Email */}
+                        <td className="py-4 px-5">
+                          <div className="flex items-center gap-3">
+                            <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center font-bold text-xs uppercase shrink-0">
+                              {u.name ? u.name.slice(0, 2) : 'BF'}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="font-semibold text-white truncate max-w-[200px]">
+                                {u.name}
+                              </p>
+                              <p className="text-xs text-slate-400 truncate max-w-[200px]">
+                                {u.email}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* PRO Status */}
+                        <td className="py-4 px-5">
+                          {u.is_premium ? (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/30">
+                              <Crown className="w-3.5 h-3.5" />
+                              <span>PRO LIFETIME</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700">
+                              FREE USER
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Export Quota */}
+                        <td className="py-4 px-5">
+                          {u.is_premium ? (
+                            <span className="text-xs font-semibold text-emerald-400">
+                              ♾️ Unlimited
+                            </span>
+                          ) : remainingQuota > 0 ? (
+                            <span className="text-xs text-slate-300">
+                              <strong>{remainingQuota}x</strong> sisa bulan ini
+                            </span>
+                          ) : (
+                            <span className="text-xs font-bold text-red-400">
+                              Habis (0x sisa)
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Join Date */}
+                        <td className="py-4 px-5 text-xs text-slate-400">
+                          {new Date(u.created_at).toLocaleDateString('id-ID', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          })}
+                        </td>
+
+                        {/* Actions */}
+                        <td className="py-4 px-5 text-right">
+                          <button
+                            onClick={() => handleTogglePro(u.id, u.is_premium)}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition duration-150 ${
+                              u.is_premium
+                                ? 'bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30'
+                                : 'bg-[#F59E0B] hover:bg-[#D97706] text-[#0A1128] shadow-sm'
+                            }`}
+                          >
+                            {u.is_premium ? 'Cabut PRO' : '👑 Jadikan PRO'}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}
