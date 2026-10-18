@@ -18,6 +18,7 @@ dependencies:
 
   # Backend & Auth
   supabase_flutter: ^2.8.0
+  shared_preferences: ^2.5.5
 
   # Export Excel & Utility
   excel: ^4.0.3

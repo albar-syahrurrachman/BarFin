@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:albarfin_ai/constants/support_contact.dart';
@@ -15,6 +16,7 @@ import 'package:albarfin_ai/helpers/app_version_helper.dart';
 
 import '../services/excel_service.dart';
 import '../widgets/category_icon.dart';
+import '../widgets/announcement_dialog.dart';
 import 'about_screen.dart';
 import 'add_transaction_screen.dart';
 import 'crop_avatar_screen.dart';
@@ -63,11 +65,248 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _loadError;
   bool _isSigningOut = false;
   int _selectedTab = 0;
+  List<Map<String, dynamic>> _announcements = [];
 
   @override
   void initState() {
     super.initState();
     _fetchTransactions();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadAnnouncements());
+  }
+
+  Future<void> _loadAnnouncements({bool showLatest = true}) async {
+    try {
+      final response = await _supabase
+          .from('app_announcements')
+          .select(
+            'id, title, message, type, action_url, action_label, created_at',
+          )
+          .eq('is_active', true)
+          .order('created_at', ascending: false);
+      final announcements = List<Map<String, dynamic>>.from(response);
+      final preferences = await SharedPreferences.getInstance();
+      final lastSeenId = preferences.getString('last_seen_announcement_id');
+      if (!mounted) return;
+      setState(() {
+        _announcements = announcements;
+      });
+
+      if (showLatest &&
+          announcements.isNotEmpty &&
+          announcements.first['id']?.toString() != lastSeenId) {
+        await _showAnnouncementDialog(announcements.first);
+      }
+    } catch (error) {
+      if (mounted) {
+        AppNotification.showError(
+          context,
+          'Gagal memuat pengumuman: ${error.toString()}',
+        );
+      }
+    }
+  }
+
+  Future<void> _showAnnouncementDialog(
+    Map<String, dynamic> announcement,
+  ) async {
+    final announcementId = announcement['id']?.toString();
+    if (announcementId == null || announcementId.isEmpty) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (_) => AnnouncementDialog(
+        announcement: announcement,
+        onLaunchAction: _launchAnnouncementUrl,
+      ),
+    );
+    if (!mounted) return;
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setString(
+        'last_seen_announcement_id',
+        announcementId,
+      );
+    } catch (error) {
+      if (mounted) {
+        AppNotification.showError(
+          context,
+          'Gagal menyimpan status pengumuman: ${error.toString()}',
+        );
+      }
+    }
+  }
+
+  Future<bool> _launchAnnouncementUrl(String value) async {
+    final uri = Uri.tryParse(value);
+    if (uri == null ||
+        (uri.scheme != 'https' && uri.scheme != 'http') ||
+        uri.host.isEmpty) {
+      AppNotification.showError(context, 'Tautan pengumuman tidak valid.');
+      return false;
+    }
+    try {
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!opened && mounted) {
+        AppNotification.showError(context, 'Tautan tidak dapat dibuka.');
+      }
+      return opened;
+    } catch (error) {
+      if (mounted) {
+        AppNotification.showError(
+          context,
+          'Gagal membuka tautan: ${error.toString()}',
+        );
+      }
+      return false;
+    }
+  }
+
+  Future<void> _showAnnouncementHistory() async {
+    await _loadAnnouncements(showLatest: false);
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.78,
+        ),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  ResponsiveHelper.wp(sheetContext, 5),
+                  ResponsiveHelper.hp(sheetContext, 2.5),
+                  ResponsiveHelper.wp(sheetContext, 5),
+                  ResponsiveHelper.hp(sheetContext, 1),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.notifications_active_rounded,
+                      color: Color(0xFF1E3A8A),
+                    ),
+                    SizedBox(width: ResponsiveHelper.wp(sheetContext, 2.5)),
+                    Expanded(
+                      child: Text(
+                        'Pengumuman BarFin',
+                        style: TextStyle(
+                          color: const Color(0xFF202A3B),
+                          fontSize: ResponsiveHelper.sp(sheetContext, 18),
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Tutup',
+                      onPressed: () => Navigator.pop(sheetContext),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: _announcements.isEmpty
+                    ? Padding(
+                        padding: EdgeInsets.all(
+                          ResponsiveHelper.wp(sheetContext, 8),
+                        ),
+                        child: Text(
+                          'Belum ada pengumuman aktif.',
+                          style: TextStyle(
+                            color: const Color(0xFF788397),
+                            fontSize: ResponsiveHelper.sp(sheetContext, 14),
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        shrinkWrap: true,
+                        padding: EdgeInsets.fromLTRB(
+                          ResponsiveHelper.wp(sheetContext, 4),
+                          0,
+                          ResponsiveHelper.wp(sheetContext, 4),
+                          ResponsiveHelper.hp(sheetContext, 2),
+                        ),
+                        itemCount: _announcements.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 8),
+                        itemBuilder: (context, index) {
+                          final announcement = _announcements[index];
+                          final type =
+                              announcement['type']?.toString() ?? 'info';
+                          final icon = _announcementIcon(type);
+                          return ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 4,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              side: const BorderSide(
+                                color: Color(0xFFE6ECF5),
+                              ),
+                            ),
+                            leading: CircleAvatar(
+                              backgroundColor: const Color(0xFF3B82F6)
+                                  .withValues(alpha: 0.1),
+                              foregroundColor: const Color(0xFF1E3A8A),
+                              child: Icon(icon),
+                            ),
+                            title: Text(
+                              announcement['title']?.toString() ??
+                                  'Pengumuman BarFin',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xFF202A3B),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            subtitle: Text(
+                              announcement['message']?.toString() ?? '',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xFF788397),
+                              ),
+                            ),
+                            trailing: const Icon(
+                              Icons.chevron_right_rounded,
+                              color: Color(0xFF94A3B8),
+                            ),
+                            onTap: () async {
+                              Navigator.pop(sheetContext);
+                              await _showAnnouncementDialog(announcement);
+                            },
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  IconData _announcementIcon(String type) {
+    switch (type) {
+      case 'update':
+        return Icons.rocket_launch_rounded;
+      case 'maintenance':
+        return Icons.build_rounded;
+      case 'bugfix':
+        return Icons.verified_user_rounded;
+      default:
+        return Icons.campaign_rounded;
+    }
   }
 
   Future<void> _fetchTransactions() async {
@@ -996,6 +1235,42 @@ class _HomeScreenState extends State<HomeScreen> {
                         fontSize: ResponsiveHelper.sp(context, 12),
                       ),
                     ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Pengumuman',
+                onPressed: _showAnnouncementHistory,
+                style: IconButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  backgroundColor: Colors.white.withValues(alpha: 0.14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(
+                      ResponsiveHelper.sp(context, 8),
+                    ),
+                  ),
+                ),
+                icon: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Icon(
+                      Icons.notifications_outlined,
+                      size: ResponsiveHelper.sp(context, 22),
+                    ),
+                    if (_announcements.isNotEmpty)
+                      Positioned(
+                        top: -3,
+                        right: -3,
+                        child: Container(
+                          width: 9,
+                          height: 9,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEF4444),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: _royalBlue, width: 1.5),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),

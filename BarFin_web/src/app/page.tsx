@@ -24,8 +24,10 @@ import {
   Calendar,
   Clock,
   RotateCcw,
-  BadgeCheck,
   ExternalLink,
+  Megaphone,
+  Trash2,
+  Power,
 } from 'lucide-react';
 
 interface AdminStats {
@@ -48,6 +50,19 @@ interface UserItem {
   export_month?: string;
   total_tx_count?: number;
   total_tx_volume?: number;
+}
+
+type AnnouncementType = 'update' | 'maintenance' | 'bugfix' | 'info';
+
+interface AnnouncementItem {
+  id: string;
+  title: string;
+  message: string;
+  type: AnnouncementType;
+  action_url: string | null;
+  action_label: string | null;
+  is_active: boolean;
+  created_at: string;
 }
 
 export default function AdminDashboardPage() {
@@ -74,6 +89,17 @@ export default function AdminDashboardPage() {
   const [isLoadingData, setIsLoadingData] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<'all' | 'pro' | 'free'>('all');
+  const [activeDashboardTab, setActiveDashboardTab] = useState<'users' | 'announcements'>('users');
+  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
+  const [isLoadingAnnouncements, setIsLoadingAnnouncements] = useState(false);
+  const [isSavingAnnouncement, setIsSavingAnnouncement] = useState(false);
+  const [announcementError, setAnnouncementError] = useState<string | null>(null);
+  const [announcementTitle, setAnnouncementTitle] = useState('');
+  const [announcementMessage, setAnnouncementMessage] = useState('');
+  const [announcementType, setAnnouncementType] = useState<AnnouncementType>('info');
+  const [announcementActionUrl, setAnnouncementActionUrl] = useState('');
+  const [announcementActionLabel, setAnnouncementActionLabel] = useState('');
+  const [announcementIsActive, setAnnouncementIsActive] = useState(true);
 
   // Quick WhatsApp activator states
   const [quickEmail, setQuickEmail] = useState('');
@@ -135,12 +161,100 @@ export default function AdminDashboardPage() {
     }
   }, []);
 
+  const loadAnnouncements = useCallback(async () => {
+    setIsLoadingAnnouncements(true);
+    setAnnouncementError(null);
+    try {
+      const { data, error } = await supabase
+        .from('app_announcements')
+        .select('id, title, message, type, action_url, action_label, is_active, created_at')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      setAnnouncements((data ?? []) as AnnouncementItem[]);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Gagal memuat pengumuman.';
+      setAnnouncementError(message);
+    } finally {
+      setIsLoadingAnnouncements(false);
+    }
+  }, []);
+
   // Fetch data on admin authenticated
   useEffect(() => {
-    if (isAdmin) {
-      loadDashboardData();
+    if (!isAdmin) return;
+    const timeoutId = window.setTimeout(() => {
+      void loadDashboardData();
+      void loadAnnouncements();
+    }, 0);
+    return () => window.clearTimeout(timeoutId);
+  }, [isAdmin, loadDashboardData, loadAnnouncements]);
+
+  async function handleCreateAnnouncement(e: React.FormEvent) {
+    e.preventDefault();
+    setAnnouncementError(null);
+    setIsSavingAnnouncement(true);
+    try {
+      const actionUrl = announcementActionUrl.trim();
+      const { error } = await supabase.from('app_announcements').insert({
+        title: announcementTitle.trim(),
+        message: announcementMessage.trim(),
+        type: announcementType,
+        action_url: actionUrl || null,
+        action_label: actionUrl
+          ? announcementActionLabel.trim() ||
+            (announcementType === 'update' ? 'Unduh Pembaruan' : 'Buka Tautan')
+          : null,
+        is_active: announcementIsActive,
+      });
+      if (error) throw error;
+      setAnnouncementTitle('');
+      setAnnouncementMessage('');
+      setAnnouncementType('info');
+      setAnnouncementActionUrl('');
+      setAnnouncementActionLabel('');
+      setAnnouncementIsActive(true);
+      await loadAnnouncements();
+    } catch (err) {
+      setAnnouncementError(
+        err instanceof Error ? err.message : 'Gagal menyimpan pengumuman.'
+      );
+    } finally {
+      setIsSavingAnnouncement(false);
     }
-  }, [isAdmin, loadDashboardData]);
+  }
+
+  async function handleToggleAnnouncement(item: AnnouncementItem) {
+    setAnnouncementError(null);
+    try {
+      const { error } = await supabase
+        .from('app_announcements')
+        .update({ is_active: !item.is_active })
+        .eq('id', item.id);
+      if (error) throw error;
+      await loadAnnouncements();
+    } catch (err) {
+      setAnnouncementError(
+        err instanceof Error ? err.message : 'Gagal memperbarui status pengumuman.'
+      );
+    }
+  }
+
+  async function handleDeleteAnnouncement(item: AnnouncementItem) {
+    if (!window.confirm(`Hapus pengumuman "${item.title}"?`)) return;
+    setAnnouncementError(null);
+    try {
+      const { error } = await supabase
+        .from('app_announcements')
+        .delete()
+        .eq('id', item.id);
+      if (error) throw error;
+      await loadAnnouncements();
+    } catch (err) {
+      setAnnouncementError(
+        err instanceof Error ? err.message : 'Gagal menghapus pengumuman.'
+      );
+    }
+  }
 
   // Handle Login
   async function handleLogin(e: React.FormEvent) {
@@ -527,6 +641,36 @@ export default function AdminDashboardPage() {
           </div>
         </section>
 
+        <nav
+          aria-label="Navigasi dashboard"
+          className="flex flex-wrap gap-2 border-b border-slate-800 pb-3"
+        >
+          <button
+            type="button"
+            onClick={() => setActiveDashboardTab('users')}
+            className={`rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+              activeDashboardTab === 'users'
+                ? 'bg-blue-600 text-white shadow-lg shadow-blue-950/40'
+                : 'bg-[#131E3A] text-slate-300 hover:bg-slate-800'
+            }`}
+          >
+            👥 Manajemen Pengguna
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveDashboardTab('announcements')}
+            className={`rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+              activeDashboardTab === 'announcements'
+                ? 'bg-blue-600 text-white shadow-lg shadow-blue-950/40'
+                : 'bg-[#131E3A] text-slate-300 hover:bg-slate-800'
+            }`}
+          >
+            📢 Broadcast Pengumuman &amp; Notifikasi
+          </button>
+        </nav>
+
+        {activeDashboardTab === 'users' ? (
+          <>
         {/* Quick WhatsApp Buyer Activator */}
         <section className="bg-gradient-to-r from-[#172554] via-[#1E3A8A]/70 to-[#0F1E3D] border border-blue-500/30 rounded-2xl p-6 shadow-xl">
           <div className="flex items-center gap-2 mb-2 text-[#F59E0B]">
@@ -837,6 +981,244 @@ export default function AdminDashboardPage() {
             </table>
           </div>
         </section>
+          </>
+        ) : (
+          <section className="space-y-6">
+            <div className="rounded-2xl border border-blue-500/30 bg-gradient-to-br from-[#172554] to-[#0F1E3D] p-5 shadow-xl sm:p-7">
+              <div className="mb-6 flex items-center gap-3">
+                <div className="rounded-xl bg-blue-500/15 p-3 text-blue-300">
+                  <Megaphone className="h-6 w-6" />
+                </div>
+                <div>
+                  <h2 className="text-xl font-bold text-white">Buat Pengumuman Baru</h2>
+                  <p className="text-sm text-slate-400">
+                    Pengumuman aktif akan ditampilkan kepada pengguna BarFin.
+                  </p>
+                </div>
+              </div>
+
+              {announcementError && (
+                <div
+                  role="alert"
+                  className="mb-5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300"
+                >
+                  {announcementError}
+                </div>
+              )}
+
+              <form onSubmit={handleCreateAnnouncement} className="space-y-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="space-y-1.5 text-sm font-medium text-slate-300">
+                    <span>Judul Pengumuman</span>
+                    <input
+                      required
+                      maxLength={160}
+                      value={announcementTitle}
+                      onChange={(event) => setAnnouncementTitle(event.target.value)}
+                      placeholder="Pembaruan Versi 7.12 Tersedia!"
+                      className="w-full rounded-xl border border-slate-700 bg-[#0B132B] px-4 py-3 text-white placeholder-slate-500 outline-none focus:border-blue-400"
+                    />
+                  </label>
+                  <label className="space-y-1.5 text-sm font-medium text-slate-300">
+                    <span>Tipe Pengumuman</span>
+                    <select
+                      value={announcementType}
+                      onChange={(event) =>
+                        setAnnouncementType(event.target.value as AnnouncementType)
+                      }
+                      className="w-full rounded-xl border border-slate-700 bg-[#0B132B] px-4 py-3 text-white outline-none focus:border-blue-400"
+                    >
+                      <option value="update">🚀 Pembaruan Aplikasi</option>
+                      <option value="maintenance">🛠️ Pemeliharaan Sistem</option>
+                      <option value="bugfix">🐛 Perbaikan Bug</option>
+                      <option value="info">📢 Informasi Umum</option>
+                    </select>
+                  </label>
+                </div>
+
+                <label className="block space-y-1.5 text-sm font-medium text-slate-300">
+                  <span>Isi Pesan / Rincian</span>
+                  <textarea
+                    required
+                    rows={5}
+                    maxLength={5000}
+                    value={announcementMessage}
+                    onChange={(event) => setAnnouncementMessage(event.target.value)}
+                    placeholder="Tuliskan informasi yang ingin disampaikan..."
+                    className="w-full resize-y rounded-xl border border-slate-700 bg-[#0B132B] px-4 py-3 text-white placeholder-slate-500 outline-none focus:border-blue-400"
+                  />
+                </label>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="space-y-1.5 text-sm font-medium text-slate-300">
+                    <span>URL Tautan Aksi (opsional)</span>
+                    <input
+                      type="url"
+                      value={announcementActionUrl}
+                      onChange={(event) => setAnnouncementActionUrl(event.target.value)}
+                      placeholder="https://..."
+                      className="w-full rounded-xl border border-slate-700 bg-[#0B132B] px-4 py-3 text-white placeholder-slate-500 outline-none focus:border-blue-400"
+                    />
+                  </label>
+                  <label className="space-y-1.5 text-sm font-medium text-slate-300">
+                    <span>Label Tombol Aksi (opsional)</span>
+                    <input
+                      value={announcementActionLabel}
+                      onChange={(event) => setAnnouncementActionLabel(event.target.value)}
+                      placeholder={
+                        announcementType === 'update'
+                          ? 'Unduh Pembaruan'
+                          : 'Buka Tautan'
+                      }
+                      className="w-full rounded-xl border border-slate-700 bg-[#0B132B] px-4 py-3 text-white placeholder-slate-500 outline-none focus:border-blue-400"
+                    />
+                  </label>
+                </div>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={announcementIsActive}
+                  onClick={() => setAnnouncementIsActive((active) => !active)}
+                  className="flex w-fit items-center gap-3 rounded-xl border border-slate-700 bg-[#0B132B]/70 px-4 py-3 text-left"
+                >
+                  <span
+                    className={`relative h-6 w-11 rounded-full transition ${
+                      announcementIsActive ? 'bg-blue-500' : 'bg-slate-600'
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                        announcementIsActive ? 'translate-x-5' : 'translate-x-0.5'
+                      }`}
+                    />
+                  </span>
+                  <span className="text-sm font-medium text-slate-200">
+                    Aktifkan Pengumuman
+                  </span>
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingAnnouncement}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-bold text-white shadow-lg transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                >
+                  <Megaphone className="h-4 w-4" />
+                  {isSavingAnnouncement
+                    ? 'Menyimpan...'
+                    : 'Kirim / Publikasikan Pengumuman'}
+                </button>
+              </form>
+            </div>
+
+            <div className="overflow-hidden rounded-2xl border border-slate-800 bg-[#131E3A] shadow-xl">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 p-5">
+                <div>
+                  <h2 className="text-lg font-bold text-white">Riwayat Pengumuman</h2>
+                  <p className="text-xs text-slate-400">
+                    {announcements.length} pengumuman
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={loadAnnouncements}
+                  disabled={isLoadingAnnouncements}
+                  className="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-4 w-4 ${isLoadingAnnouncements ? 'animate-spin' : ''}`} />
+                  Perbarui
+                </button>
+              </div>
+              {announcementError && (
+                <div role="alert" className="border-b border-red-500/20 bg-red-500/10 px-5 py-3 text-sm text-red-300">
+                  {announcementError}
+                </div>
+              )}
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[900px] text-left text-sm text-slate-300">
+                  <thead className="bg-[#0B132B] text-xs uppercase tracking-wider text-slate-400">
+                    <tr>
+                      <th className="px-4 py-3">Tanggal</th>
+                      <th className="px-4 py-3">Tipe</th>
+                      <th className="px-4 py-3">Pengumuman</th>
+                      <th className="px-4 py-3">Link Aksi</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/60">
+                    {isLoadingAnnouncements && announcements.length === 0 ? (
+                      <tr><td colSpan={6} className="px-4 py-12 text-center text-slate-400">Memuat pengumuman...</td></tr>
+                    ) : announcements.length === 0 ? (
+                      <tr><td colSpan={6} className="px-4 py-12 text-center text-slate-400">Belum ada pengumuman.</td></tr>
+                    ) : announcements.map((item) => {
+                      const typeStyle: Record<AnnouncementType, string> = {
+                        update: 'bg-blue-500/15 text-blue-300',
+                        maintenance: 'bg-amber-500/15 text-amber-300',
+                        bugfix: 'bg-emerald-500/15 text-emerald-300',
+                        info: 'bg-violet-500/15 text-violet-300',
+                      };
+                      const typeLabel: Record<AnnouncementType, string> = {
+                        update: '🚀 Update',
+                        maintenance: '🛠️ Maintenance',
+                        bugfix: '🐛 Bugfix',
+                        info: '📢 Info',
+                      };
+                      return (
+                        <tr key={item.id} className="align-top hover:bg-slate-800/20">
+                          <td className="whitespace-nowrap px-4 py-4 text-xs text-slate-400">
+                            {new Date(item.created_at).toLocaleString('id-ID')}
+                          </td>
+                          <td className="px-4 py-4">
+                            <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${typeStyle[item.type]}`}>
+                              {typeLabel[item.type]}
+                            </span>
+                          </td>
+                          <td className="max-w-sm px-4 py-4">
+                            <p className="font-semibold text-white">{item.title}</p>
+                            <p className="mt-1 whitespace-pre-wrap text-xs text-slate-400">{item.message}</p>
+                          </td>
+                          <td className="px-4 py-4">
+                            {item.action_url ? (
+                              <a href={item.action_url} target="_blank" rel="noreferrer" className="inline-flex max-w-[180px] items-center gap-1 truncate text-xs text-blue-300 hover:text-blue-200">
+                                <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                                {item.action_label || item.action_url}
+                              </a>
+                            ) : <span className="text-xs text-slate-500">—</span>}
+                          </td>
+                          <td className="px-4 py-4">
+                            <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${item.is_active ? 'bg-emerald-500/15 text-emerald-300' : 'bg-slate-700 text-slate-300'}`}>
+                              {item.is_active ? 'Aktif' : 'Nonaktif'}
+                            </span>
+                          </td>
+                          <td className="px-4 py-4">
+                            <div className="flex justify-end gap-2">
+                              <button
+                                type="button"
+                                title={item.is_active ? 'Nonaktifkan' : 'Aktifkan'}
+                                onClick={() => handleToggleAnnouncement(item)}
+                                className={`rounded-lg border p-2 transition ${item.is_active ? 'border-amber-500/30 text-amber-300 hover:bg-amber-500/10' : 'border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10'}`}
+                              >
+                                <Power className="h-4 w-4" />
+                              </button>
+                              <button
+                                type="button"
+                                title="Hapus pengumuman"
+                                onClick={() => handleDeleteAnnouncement(item)}
+                                className="rounded-lg border border-red-500/30 p-2 text-red-300 transition hover:bg-red-500/10"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        )}
       </main>
 
       {/* User Profile Detail Modal */}
