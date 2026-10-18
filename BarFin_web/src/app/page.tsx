@@ -712,7 +712,7 @@ export default function LandingPage() {
             </p>
           </div>
 
-          <div className="flex flex-col gap-8 sm:flex-row sm:gap-12 lg:gap-16">
+          <div className="flex flex-col gap-6 sm:flex-row sm:gap-8 lg:gap-10">
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-white">Navigasi Halaman</p>
               <ul className="mt-3.5 space-y-2.5 text-xs">
@@ -783,7 +783,7 @@ export default function LandingPage() {
                 <a
                   href={apkUrl}
                   download="BarFin.apk"
-                  className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-950/40 transition hover:-translate-y-0.5 hover:bg-blue-500"
+                  className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-blue-600 px-3 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-950/40 transition hover:-translate-y-0.5 hover:bg-blue-500"
                 >
                   <Download size={14} />
                   <span>BarFin APK ({version})</span>

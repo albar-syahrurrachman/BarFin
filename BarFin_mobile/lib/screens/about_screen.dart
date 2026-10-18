@@ -246,35 +246,32 @@ class AboutScreen extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                SizedBox(height: ResponsiveHelper.hp(context, 0.8)),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 2,
-                  children: [
-                    _contactChip(
-                      context,
-                      icon: Icons.chat_rounded,
-                      label: 'WhatsApp',
-                      color: const Color(0xFF16A34A),
-                      url:
-                          'https://wa.me/6281990608817?text=Halo%20Albar%2C%20saya%20pengguna%20BarFin.',
-                    ),
-                    _contactChip(
-                      context,
-                      icon: Icons.email_rounded,
-                      label: 'Email',
-                      color: _royalBlue,
-                      url:
-                          'mailto:albars2020@gmail.com?subject=Tanya%20Pengembang%20BarFin',
-                    ),
-                    _contactChip(
-                      context,
-                      icon: Icons.camera_alt_rounded,
-                      label: 'Instagram',
-                      color: const Color(0xFFDB2777),
-                      url: 'https://www.instagram.com/with.abey',
-                    ),
-                  ],
+                SizedBox(height: ResponsiveHelper.hp(context, 0.5)),
+                _contactLink(
+                  context,
+                  icon: Icons.chat_rounded,
+                  label: '0819-9060-8817',
+                  color: const Color(0xFF16A34A),
+                  backgroundColor: const Color(0xFFDCFCE7),
+                  url:
+                      'https://wa.me/6281990608817?text=Halo%20Albar%2C%20saya%20pengguna%20BarFin.',
+                ),
+                _contactLink(
+                  context,
+                  icon: Icons.email_rounded,
+                  label: 'albars2020@gmail.com',
+                  color: const Color(0xFF0284C7),
+                  backgroundColor: const Color(0xFFE0F2FE),
+                  url:
+                      'mailto:albars2020@gmail.com?subject=Tanya%20Pengembang%20BarFin',
+                ),
+                _contactLink(
+                  context,
+                  icon: Icons.camera_alt_rounded,
+                  label: '@with.abey',
+                  color: const Color(0xFFDB2777),
+                  backgroundColor: const Color(0xFFFCE7F3),
+                  url: 'https://www.instagram.com/with.abey',
                 ),
               ],
             ),
@@ -284,27 +281,52 @@ class AboutScreen extends StatelessWidget {
     );
   }
 
-  Widget _contactChip(
+  Widget _contactLink(
     BuildContext context, {
     required IconData icon,
     required String label,
     required Color color,
+    required Color backgroundColor,
     required String url,
   }) {
-    return ActionChip(
-      onPressed: () => _launchContact(context, url),
-      avatar: Icon(icon, size: 14, color: color),
-      label: Text(label),
-      labelStyle: TextStyle(
-        color: _ink,
-        fontSize: ResponsiveHelper.sp(context, 10),
-        fontWeight: FontWeight.w600,
+    return Padding(
+      padding: EdgeInsets.only(top: ResponsiveHelper.hp(context, 0.35)),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _launchContact(context, url),
+          borderRadius: BorderRadius.circular(10),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Row(
+              children: [
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: backgroundColor,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(icon, size: 15, color: color),
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: _ink,
+                      fontSize: ResponsiveHelper.sp(context, 11),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
-      backgroundColor: const Color(0xFFF8FAFC),
-      side: const BorderSide(color: Color(0xFFE8EDF5)),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      visualDensity: VisualDensity.compact,
-      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
   }
 
