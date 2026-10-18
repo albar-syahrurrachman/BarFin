@@ -29,7 +29,6 @@ const FALLBACK_APK_URL =
   process.env.NEXT_PUBLIC_APK_DOWNLOAD_URL || DEFAULT_SUPABASE_APK_URL;
 const RELEASE_API_URL =
   'https://api.github.com/repos/AlbarDoang/BarFin/releases/latest';
-const GITHUB_URL = 'https://github.com/AlbarDoang/BarFin';
 const WHATSAPP_URL =
   'https://wa.me/6281990608817?text=Halo%20BarFin%2C%20saya%20ingin%20membeli%20lisensi%20Premium.';
 
@@ -497,35 +496,61 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section className="bg-[#102454] px-5 py-16 text-white sm:px-8">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-7 text-center sm:flex-row sm:text-left">
-          <div>
-            <h2 className="text-2xl font-extrabold sm:text-3xl">Siap mengatur keuangan lebih cerdas?</h2>
-            <p className="mt-2 text-sm text-blue-100">Mulai kebiasaan finansial yang lebih baik bersama BarFin.</p>
-          </div>
-          <DownloadLink
-            href={apkUrl}
-            version={version}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-3.5 text-sm font-extrabold text-[#1E3A8A] shadow-lg transition hover:-translate-y-0.5 hover:bg-blue-50"
-          />
-        </div>
-      </section>
-
-      <footer className="bg-[#071638] px-5 py-10 text-blue-100/75 sm:px-8">
-        <div className="mx-auto flex max-w-7xl flex-col gap-8 sm:flex-row sm:items-end sm:justify-between">
-          <div>
+      <footer className="border-t border-blue-500/15 bg-[#071638] px-5 py-12 text-blue-100/75 sm:px-8">
+        <div className="mx-auto flex max-w-7xl flex-col gap-10 md:flex-row md:items-start md:justify-between">
+          <div className="max-w-md">
             <a href="#" className="inline-flex items-center gap-3">
-              <Image src="/logo.png" alt="" width={38} height={38} className="rounded-lg" />
-              <span className="text-lg font-extrabold text-white">BarFin</span>
+              <Image
+                src="/logo.png"
+                alt="Logo BarFin"
+                width={40}
+                height={40}
+                className="rounded-xl shadow-md shadow-black/20"
+              />
+              <span className="leading-tight">
+                <span className="block text-lg font-extrabold tracking-tight text-white">BarFin</span>
+                <span className="block text-[11px] font-medium text-blue-200/70">Catatan Keuangan Cerdas</span>
+              </span>
             </a>
-            <p className="mt-3 max-w-md text-xs leading-6">
-              © BarFin 2026. Dibuat dengan cinta untuk pengelolaan finansial yang lebih baik.
+            <p className="mt-4 text-xs leading-relaxed text-blue-100/70">
+              Aplikasi pencatatan keuangan modern untuk membantu Anda mengelola arus kas harian, multi-kategori belanja, dan evaluasi anggaran finansial secara terstruktur.
+            </p>
+            <p className="mt-5 text-xs font-semibold text-blue-200">
+              © 2026 BarFin • Created by Albar Syahrurrachman
             </p>
           </div>
-          <div className="flex flex-wrap gap-x-6 gap-y-3 text-xs font-semibold">
-            <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="transition hover:text-white">GitHub Repository</a>
-            <a href="https://wa.me/6281990608817" target="_blank" rel="noreferrer" className="transition hover:text-white">WhatsApp Dukungan</a>
-            <a href="/admin" className="text-blue-200/60 transition hover:text-white">Login Admin</a>
+
+          <div className="flex flex-col gap-8 sm:flex-row sm:gap-14">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-white">Navigasi Halaman</p>
+              <ul className="mt-3.5 space-y-2.5 text-xs">
+                <li><a href="#fitur" className="transition hover:text-white">Fitur Unggulan</a></li>
+                <li><a href="#keunggulan" className="transition hover:text-white">Keunggulan Aplikasi</a></li>
+                <li><a href="#premium" className="transition hover:text-white">Paket &amp; Lisensi</a></li>
+                <li><a href="#faq" className="transition hover:text-white">Tanya Jawab (FAQ)</a></li>
+              </ul>
+            </div>
+
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-white">Bantuan &amp; Akses</p>
+              <ul className="mt-3.5 space-y-2.5 text-xs">
+                <li>
+                  <a
+                    href={WHATSAPP_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 font-semibold text-emerald-400 transition hover:text-emerald-300"
+                  >
+                    WhatsApp Dukungan
+                  </a>
+                </li>
+                <li>
+                  <a href={apkUrl} download="BarFin.apk" className="transition hover:text-white">
+                    Unduh BarFin APK ({version})
+                  </a>
+                </li>
+              </ul>
+            </div>
           </div>
         </div>
       </footer>
