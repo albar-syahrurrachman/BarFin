@@ -4,12 +4,15 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'helpers/app_notification.dart';
+import 'helpers/app_version_helper.dart';
 import 'screens/auth_gate.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await initializeDateFormatting('id_ID');
+
+  await AppVersionHelper.init();
 
   await Supabase.initialize(
     url: 'https://ywmodspxtqpgdevdyzfm.supabase.co',

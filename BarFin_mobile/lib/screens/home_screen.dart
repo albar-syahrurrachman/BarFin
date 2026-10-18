@@ -11,6 +11,7 @@ import 'package:albarfin_ai/helpers/data_error_mapper.dart';
 import 'package:albarfin_ai/helpers/date_formatter.dart';
 import 'package:albarfin_ai/helpers/password_validator.dart';
 import 'package:albarfin_ai/helpers/responsive_helper.dart';
+import 'package:albarfin_ai/helpers/app_version_helper.dart';
 
 import '../services/excel_service.dart';
 import '../widgets/category_icon.dart';
@@ -1791,7 +1792,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   child: Text(
-                    'v1.0.0',
+                    AppVersionHelper.currentVersionTag,
                     style: TextStyle(
                       color: const Color(0xFF64748B),
                       fontSize: ResponsiveHelper.sp(context, 12),
@@ -2526,7 +2527,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ),
                                     ),
                                     child: Text(
-                                      'v1.0.0',
+                                      AppVersionHelper.currentVersionTag,
                                       style: TextStyle(
                                         color: const Color(0xFF64748B),
                                         fontSize:

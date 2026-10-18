@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../helpers/app_version_helper.dart';
 import '../helpers/responsive_helper.dart';
 
 class AboutScreen extends StatelessWidget {
@@ -135,7 +136,7 @@ class AboutScreen extends StatelessWidget {
             borderRadius: BorderRadius.circular(100),
           ),
           child: Text(
-            'Versi 1.0.0 (Rilis Resmi)',
+            AppVersionHelper.currentVersionLabel,
             style: TextStyle(
               color: _royalBlue,
               fontSize: ResponsiveHelper.sp(context, 12),
