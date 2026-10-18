@@ -148,9 +148,18 @@ class CategoryIcon extends StatelessWidget {
     return const Color(0xFF3B82F6);
   }
 
+  static bool isPresetKey(String? key) {
+    if (key == null || key.isEmpty) return false;
+    for (final item in presetIcons) {
+      if (item['key'] == key) return true;
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (iconName != null && iconName!.isNotEmpty) {
+    // Kategori kustom dengan pilihan ikon preset eksplisit
+    if (iconName != null && isPresetKey(iconName)) {
       final explicitIcon = defaultIcon(category, iconName);
       final explicitColor = color ?? defaultColor(category, iconName);
       return Icon(
@@ -160,9 +169,10 @@ class CategoryIcon extends StatelessWidget {
       );
     }
 
+    // Kategori bawaan: selalu prioritaskan aset gambar PNG asli BarFin
     final path = assetPathFor(category);
-    final fallbackIcon = defaultIcon(category);
-    final iconColor = color ?? defaultColor(category);
+    final fallbackIcon = defaultIcon(category, iconName);
+    final iconColor = color ?? defaultColor(category, iconName);
 
     if (path != null) {
       return Image.asset(

@@ -193,6 +193,16 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
   Future<void> _saveTransaction() async {
     if (_isSaving || _isDeleting) return;
+
+    final categoryId = _selectedCategoryId;
+    if (categoryId == null) {
+      AppNotification.showError(
+        context,
+        'Pilih kategori transaksi terlebih dahulu.',
+      );
+      return;
+    }
+
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
     final supabase = Supabase.instance.client;
@@ -202,14 +212,13 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       return;
     }
     final amount = RupiahInputFormatter.parse(_amountController.text);
-    final categoryId = _selectedCategoryId;
     final type = _type;
     final note = _descriptionController.text.trim();
     final transactionDate = _transactionDate;
-    if (amount == null || categoryId == null) {
+    if (amount == null) {
       AppNotification.showError(
         context,
-        'Pilih kategori dan periksa kembali nominal.',
+        'Nominal transaksi tidak boleh kosong.',
       );
       return;
     }
@@ -218,38 +227,55 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     try {
       String? uploadedReceiptUrl = _receiptUrl;
       if (_receiptFile != null) {
-        final bytes = await _receiptFile!.readAsBytes();
-        final fileName = 'receipt_${DateTime.now().millisecondsSinceEpoch}.jpg';
-        final path = '${user.id}/receipts/$fileName';
-        final storage = supabase.storage.from('avatars');
-        await storage.uploadBinary(
-          path,
-          bytes,
-          fileOptions: const FileOptions(
-            upsert: true,
-            contentType: 'image/jpeg',
-          ),
-        );
-        uploadedReceiptUrl = storage.getPublicUrl(path);
-
-        // Update kuota receipt jika bukan pengguna premium
-        final isPremium = user.userMetadata?['is_premium'] == true;
-        if (!isPremium) {
-          final now = DateTime.now();
-          final currentMonthKey = '${now.year}-${now.month.toString().padLeft(2, '0')}';
-          final lastMonthKey = user.userMetadata?['receipt_month']?.toString();
-          final currentCount = lastMonthKey == currentMonthKey
-              ? (user.userMetadata?['receipt_count'] as num?)?.toInt() ?? 0
-              : 0;
-          await supabase.auth.updateUser(
-            UserAttributes(
-              data: {
-                ...?user.userMetadata,
-                'receipt_month': currentMonthKey,
-                'receipt_count': currentCount + 1,
-              },
+        try {
+          final bytes = await _receiptFile!.readAsBytes();
+          final fileName = 'receipt_${DateTime.now().millisecondsSinceEpoch}.jpg';
+          final path = '${user.id}/$fileName';
+          final storage = supabase.storage.from('avatars');
+          await storage.uploadBinary(
+            path,
+            bytes,
+            fileOptions: const FileOptions(
+              upsert: true,
+              contentType: 'image/jpeg',
             ),
-          );
+          ).timeout(const Duration(seconds: 15));
+          uploadedReceiptUrl = storage.getPublicUrl(path);
+
+          // Update kuota receipt jika bukan pengguna premium (non-blocking)
+          try {
+            final isPremium = user.userMetadata?['is_premium'] == true;
+            if (!isPremium) {
+              final now = DateTime.now();
+              final currentMonthKey =
+                  '${now.year}-${now.month.toString().padLeft(2, '0')}';
+              final lastMonthKey =
+                  user.userMetadata?['receipt_month']?.toString();
+              final currentCount = lastMonthKey == currentMonthKey
+                  ? (user.userMetadata?['receipt_count'] as num?)?.toInt() ?? 0
+                  : 0;
+              await supabase.auth.updateUser(
+                UserAttributes(
+                  data: {
+                    ...?user.userMetadata,
+                    'receipt_month': currentMonthKey,
+                    'receipt_count': currentCount + 1,
+                  },
+                ),
+              );
+            }
+          } catch (metaError) {
+            debugPrint('[ReceiptQuota] Update quota error: $metaError');
+          }
+        } catch (uploadError) {
+          debugPrint('[ReceiptUpload] Upload error: $uploadError');
+          if (mounted) {
+            AppNotification.showError(
+              context,
+              'Gagal mengunggah foto struk. Periksa koneksi internet Anda.',
+            );
+          }
+          return;
         }
       }
 
@@ -699,14 +725,19 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       builder: (sheetContext) => StatefulBuilder(
         builder: (dialogCtx, setSheetState) {
           final bottomInset = MediaQuery.of(dialogCtx).viewInsets.bottom;
-          return Padding(
-            padding: EdgeInsets.fromLTRB(
-              ResponsiveHelper.wp(dialogCtx, 5),
-              ResponsiveHelper.hp(dialogCtx, 2.5),
-              ResponsiveHelper.wp(dialogCtx, 5),
-              ResponsiveHelper.hp(dialogCtx, 2.5) + bottomInset,
-            ),
-            child: SingleChildScrollView(
+          final navBarPadding = MediaQuery.of(dialogCtx).padding.bottom;
+          return SafeArea(
+            top: false,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                ResponsiveHelper.wp(dialogCtx, 5),
+                ResponsiveHelper.hp(dialogCtx, 2.5),
+                ResponsiveHelper.wp(dialogCtx, 5),
+                ResponsiveHelper.hp(dialogCtx, 2.5) +
+                    bottomInset +
+                    (bottomInset > 0 ? 0 : navBarPadding),
+              ),
+              child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -907,9 +938,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 ],
               ),
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
+    ),
     );
   }
 
@@ -1189,6 +1221,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             key: ValueKey(_type),
             initialValue: _selectedCategoryId,
             isExpanded: true,
+            validator: (value) => value == null || value.isEmpty
+                ? 'Kategori wajib dipilih'
+                : null,
             decoration: const InputDecoration(
               labelText: 'Kategori',
               prefixIcon: Icon(Icons.grid_view_rounded),
@@ -1212,7 +1247,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             children: [
                               CategoryIcon(
                                 category: category['name']?.toString() ?? '',
-                                iconName: category['icon']?.toString(),
+                                iconName: isCustom ? category['icon']?.toString() : null,
                                 size: ResponsiveHelper.sp(context, 20),
                               ),
                               SizedBox(width: ResponsiveHelper.wp(context, 2.5)),
@@ -1281,8 +1316,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     final canSave = !_isSaving &&
         !_isDeleting &&
         !_isLoadingCategories &&
-        _categoryLoadError == null &&
-        _selectedCategoryId != null;
+        _categoryLoadError == null;
 
     return PopScope(
       canPop: (!_isDirty || _discardConfirmed) && !_isSaving && !_isDeleting,
