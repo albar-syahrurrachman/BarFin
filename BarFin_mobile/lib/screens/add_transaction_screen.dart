@@ -1622,216 +1622,228 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           backgroundColor: const Color(0xFF3B82F6),
           foregroundColor: Colors.white,
         ),
-        body: Form(
-          key: _formKey,
-          child: SingleChildScrollView(
-            padding: EdgeInsets.all(ResponsiveHelper.wp(context, 4.3)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (widget.existing == null) _buildMultiCategoryToggle(context),
-                SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(
-                      value: 'expense',
-                      label: Text('Pengeluaran'),
-                      icon: Icon(Icons.arrow_downward),
+        body: SafeArea(
+          top: false,
+          bottom: true,
+          child: Form(
+            key: _formKey,
+            child: SingleChildScrollView(
+              padding: EdgeInsets.all(ResponsiveHelper.wp(context, 4.3)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (widget.existing == null)
+                    _buildMultiCategoryToggle(context),
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(
+                        value: 'expense',
+                        label: Text('Pengeluaran'),
+                        icon: Icon(Icons.arrow_downward),
+                      ),
+                      ButtonSegment(
+                        value: 'income',
+                        label: Text('Pemasukan'),
+                        icon: Icon(Icons.arrow_upward),
+                      ),
+                    ],
+                    selected: {_type},
+                    showSelectedIcon: false,
+                    style: ButtonStyle(
+                      backgroundColor:
+                          WidgetStateProperty.resolveWith((states) {
+                        if (!states.contains(WidgetState.selected)) {
+                          return Colors.white;
+                        }
+                        return _type == 'expense'
+                            ? const Color(0xFFFEE2E2)
+                            : const Color(0xFFD1FAE5);
+                      }),
+                      foregroundColor:
+                          WidgetStateProperty.resolveWith((states) {
+                        if (!states.contains(WidgetState.selected)) {
+                          return const Color(0xFF647084);
+                        }
+                        return _type == 'expense'
+                            ? _expenseColor
+                            : _incomeColor;
+                      }),
+                      side: WidgetStateProperty.resolveWith((states) {
+                        if (states.contains(WidgetState.selected)) {
+                          return BorderSide(
+                            color: _type == 'expense'
+                                ? _expenseColor
+                                : _incomeColor,
+                          );
+                        }
+                        return const BorderSide(color: Color(0xFFDCE2EC));
+                      }),
+                      shape: WidgetStateProperty.all(
+                        RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                              ResponsiveHelper.sp(context, 12)),
+                        ),
+                      ),
                     ),
-                    ButtonSegment(
-                      value: 'income',
-                      label: Text('Pemasukan'),
-                      icon: Icon(Icons.arrow_upward),
+                    onSelectionChanged: (selection) {
+                      setState(() {
+                        _type = selection.first;
+                        _selectedCategoryId = null;
+                        for (final item in _multiCategoryItems) {
+                          item.categoryId = null;
+                        }
+                      });
+                    },
+                  ),
+                  SizedBox(height: ResponsiveHelper.hp(context, 2.5)),
+                  if (_isMultiCategory) ...[
+                    _buildMultiCategoryItems(context),
+                  ] else ...[
+                    TextFormField(
+                      controller: _amountController,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: const [RupiahInputFormatter()],
+                      validator: _validateAmount,
+                      decoration: const InputDecoration(
+                        labelText: 'Nominal',
+                        prefixIcon: Icon(Icons.payments_outlined),
+                        prefixText: 'Rp ',
+                      ),
+                    ),
+                    SizedBox(height: ResponsiveHelper.hp(context, 2)),
+                    TextFormField(
+                      controller: _descriptionController,
+                      textCapitalization: TextCapitalization.sentences,
+                      maxLines: 3,
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                              ? 'Keterangan tidak boleh kosong'
+                              : null,
+                      decoration: const InputDecoration(
+                        labelText: 'Keterangan / Catatan',
+                        prefixIcon: Icon(Icons.notes),
+                        alignLabelWithHint: true,
+                      ),
+                    ),
+                    SizedBox(height: ResponsiveHelper.hp(context, 2)),
+                    _categoryField(context),
+                    SizedBox(height: ResponsiveHelper.hp(context, 2)),
+                  ],
+                  if (_isMultiCategory)
+                    SizedBox(height: ResponsiveHelper.hp(context, 2)),
+                  InkWell(
+                    onTap: _selectDate,
+                    borderRadius:
+                        BorderRadius.circular(ResponsiveHelper.sp(context, 12)),
+                    child: InputDecorator(
+                      decoration: const InputDecoration(
+                        labelText: 'Tanggal',
+                        prefixIcon: Icon(Icons.calendar_today),
+                        suffixIcon: Icon(Icons.edit_calendar_outlined),
+                      ),
+                      child: Text(dateLabel),
+                    ),
+                  ),
+                  SizedBox(height: ResponsiveHelper.hp(context, 2)),
+                  SizedBox(height: ResponsiveHelper.hp(context, 1)),
+                  Semantics(
+                    button: true,
+                    enabled: canSave,
+                    label: _isSaving ? 'Menyimpan' : 'Simpan',
+                    child: Container(
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [_brightIndigo, _royalBlue],
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                        ),
+                        borderRadius: BorderRadius.circular(
+                            ResponsiveHelper.sp(context, 12)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: _brightIndigo.withValues(alpha: 0.25),
+                            blurRadius: 16,
+                            offset:
+                                Offset(0, ResponsiveHelper.hp(context, 0.9)),
+                          ),
+                        ],
+                      ),
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(
+                              ResponsiveHelper.sp(context, 12)),
+                          onTap: canSave ? _saveTransaction : null,
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(
+                              vertical: ResponsiveHelper.hp(context, 2),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                if (_isSaving)
+                                  SizedBox.square(
+                                    dimension: ResponsiveHelper.sp(context, 18),
+                                    child: const CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                else
+                                  const Icon(Icons.save_outlined,
+                                      color: Colors.white),
+                                SizedBox(
+                                    width: ResponsiveHelper.wp(context, 2.4)),
+                                Text(
+                                  _isSaving ? 'Menyimpan...' : 'Simpan',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (widget.existing != null) ...[
+                    SizedBox(height: ResponsiveHelper.hp(context, 2)),
+                    OutlinedButton(
+                      onPressed:
+                          _isSaving || _isDeleting ? null : _deleteTransaction,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: _expenseColor,
+                        side: BorderSide(
+                          color: _expenseColor,
+                          width: ResponsiveHelper.sp(context, 1),
+                        ),
+                        padding: EdgeInsets.symmetric(
+                          vertical: ResponsiveHelper.hp(context, 1.8),
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            ResponsiveHelper.sp(context, 12),
+                          ),
+                        ),
+                      ),
+                      child: Text(
+                        _isDeleting ? 'Menghapus...' : 'Hapus transaksi',
+                        style: TextStyle(
+                          fontSize: ResponsiveHelper.sp(context, 14),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
                   ],
-                  selected: {_type},
-                  showSelectedIcon: false,
-                  style: ButtonStyle(
-                    backgroundColor: WidgetStateProperty.resolveWith((states) {
-                      if (!states.contains(WidgetState.selected)) {
-                        return Colors.white;
-                      }
-                      return _type == 'expense'
-                          ? const Color(0xFFFEE2E2)
-                          : const Color(0xFFD1FAE5);
-                    }),
-                    foregroundColor: WidgetStateProperty.resolveWith((states) {
-                      if (!states.contains(WidgetState.selected)) {
-                        return const Color(0xFF647084);
-                      }
-                      return _type == 'expense' ? _expenseColor : _incomeColor;
-                    }),
-                    side: WidgetStateProperty.resolveWith((states) {
-                      if (states.contains(WidgetState.selected)) {
-                        return BorderSide(
-                          color:
-                              _type == 'expense' ? _expenseColor : _incomeColor,
-                        );
-                      }
-                      return const BorderSide(color: Color(0xFFDCE2EC));
-                    }),
-                    shape: WidgetStateProperty.all(
-                      RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(
-                            ResponsiveHelper.sp(context, 12)),
-                      ),
-                    ),
-                  ),
-                  onSelectionChanged: (selection) {
-                    setState(() {
-                      _type = selection.first;
-                      _selectedCategoryId = null;
-                      for (final item in _multiCategoryItems) {
-                        item.categoryId = null;
-                      }
-                    });
-                  },
-                ),
-                SizedBox(height: ResponsiveHelper.hp(context, 2.5)),
-                if (_isMultiCategory) ...[
-                  _buildMultiCategoryItems(context),
-                ] else ...[
-                  TextFormField(
-                    controller: _amountController,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: const [RupiahInputFormatter()],
-                    validator: _validateAmount,
-                    decoration: const InputDecoration(
-                      labelText: 'Nominal',
-                      prefixIcon: Icon(Icons.payments_outlined),
-                      prefixText: 'Rp ',
-                    ),
-                  ),
-                  SizedBox(height: ResponsiveHelper.hp(context, 2)),
-                  TextFormField(
-                    controller: _descriptionController,
-                    textCapitalization: TextCapitalization.sentences,
-                    maxLines: 3,
-                    validator: (value) => value == null || value.trim().isEmpty
-                        ? 'Keterangan tidak boleh kosong'
-                        : null,
-                    decoration: const InputDecoration(
-                      labelText: 'Keterangan / Catatan',
-                      prefixIcon: Icon(Icons.notes),
-                      alignLabelWithHint: true,
-                    ),
-                  ),
-                  SizedBox(height: ResponsiveHelper.hp(context, 2)),
-                  _categoryField(context),
-                  SizedBox(height: ResponsiveHelper.hp(context, 2)),
-                ],
-                if (_isMultiCategory)
-                  SizedBox(height: ResponsiveHelper.hp(context, 2)),
-                InkWell(
-                  onTap: _selectDate,
-                  borderRadius:
-                      BorderRadius.circular(ResponsiveHelper.sp(context, 12)),
-                  child: InputDecorator(
-                    decoration: const InputDecoration(
-                      labelText: 'Tanggal',
-                      prefixIcon: Icon(Icons.calendar_today),
-                      suffixIcon: Icon(Icons.edit_calendar_outlined),
-                    ),
-                    child: Text(dateLabel),
-                  ),
-                ),
-                SizedBox(height: ResponsiveHelper.hp(context, 2)),
-                SizedBox(height: ResponsiveHelper.hp(context, 1)),
-                Semantics(
-                  button: true,
-                  enabled: canSave,
-                  label: _isSaving ? 'Menyimpan' : 'Simpan',
-                  child: Container(
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [_brightIndigo, _royalBlue],
-                        begin: Alignment.centerLeft,
-                        end: Alignment.centerRight,
-                      ),
-                      borderRadius: BorderRadius.circular(
-                          ResponsiveHelper.sp(context, 12)),
-                      boxShadow: [
-                        BoxShadow(
-                          color: _brightIndigo.withValues(alpha: 0.25),
-                          blurRadius: 16,
-                          offset: Offset(0, ResponsiveHelper.hp(context, 0.9)),
-                        ),
-                      ],
-                    ),
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(
-                            ResponsiveHelper.sp(context, 12)),
-                        onTap: canSave ? _saveTransaction : null,
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(
-                            vertical: ResponsiveHelper.hp(context, 2),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              if (_isSaving)
-                                SizedBox.square(
-                                  dimension: ResponsiveHelper.sp(context, 18),
-                                  child: const CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              else
-                                const Icon(Icons.save_outlined,
-                                    color: Colors.white),
-                              SizedBox(
-                                  width: ResponsiveHelper.wp(context, 2.4)),
-                              Text(
-                                _isSaving ? 'Menyimpan...' : 'Simpan',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                if (widget.existing != null) ...[
-                  SizedBox(height: ResponsiveHelper.hp(context, 2)),
-                  OutlinedButton(
-                    onPressed:
-                        _isSaving || _isDeleting ? null : _deleteTransaction,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: _expenseColor,
-                      side: BorderSide(
-                        color: _expenseColor,
-                        width: ResponsiveHelper.sp(context, 1),
-                      ),
-                      padding: EdgeInsets.symmetric(
-                        vertical: ResponsiveHelper.hp(context, 1.8),
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(
-                          ResponsiveHelper.sp(context, 12),
-                        ),
-                      ),
-                    ),
-                    child: Text(
-                      _isDeleting ? 'Menghapus...' : 'Hapus transaksi',
-                      style: TextStyle(
-                        fontSize: ResponsiveHelper.sp(context, 14),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                  SizedBox(
+                    height: MediaQuery.of(context).viewPadding.bottom +
+                        ResponsiveHelper.hp(context, 8),
                   ),
                 ],
-                SizedBox(
-                  height: MediaQuery.of(context).padding.bottom +
-                      ResponsiveHelper.hp(context, 4),
-                ),
-              ],
+              ),
             ),
           ),
         ),
