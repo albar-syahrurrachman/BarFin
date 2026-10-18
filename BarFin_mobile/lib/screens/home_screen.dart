@@ -105,7 +105,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
       final response = await _supabase
           .from('transactions')
-          .select('*, categories(name)')
+          .select('*, categories(name, icon, user_id)')
           .eq('user_id', userId)
           .gte('transaction_date', startIso)
           .lt('transaction_date', nextPeriodIso)
@@ -538,7 +538,8 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _viewReceiptFullscreen(BuildContext context, {required String receiptUrl}) {
+  void _viewReceiptFullscreen(BuildContext context,
+      {required String receiptUrl}) {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => Dialog.fullscreen(
@@ -1159,7 +1160,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final amount = _amountOf(transaction);
     final category =
         transaction['categories']?['name']?.toString() ?? 'Lainnya';
-    final categoryColor = _categoryColor(category);
+    final iconName = transaction['categories']?['icon']?.toString();
+    final categoryColor = iconName != null && iconName.isNotEmpty
+        ? CategoryIcon.colorForKey(iconName)
+        : _categoryColor(category);
 
     final rawReceiptUrl = transaction['receipt_url']?.toString();
     final note = transaction['note']?.toString() ?? '';
@@ -1167,7 +1171,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (rawReceiptUrl != null && rawReceiptUrl.trim().isNotEmpty) {
       effectiveReceiptUrl = rawReceiptUrl.trim();
     } else if (note.contains('[Struk: http')) {
-      final match = RegExp(r'\[Struk:\s*(https?://[^\s\]]+)\]').firstMatch(note);
+      final match =
+          RegExp(r'\[Struk:\s*(https?://[^\s\]]+)\]').firstMatch(note);
       effectiveReceiptUrl = match?.group(1);
     } else {
       effectiveReceiptUrl = null;
@@ -1216,6 +1221,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Center(
                     child: CategoryIcon(
                       category: category,
+                      iconName: iconName,
                       color: categoryColor,
                       size: ResponsiveHelper.sp(context, 21),
                     ),
@@ -1227,9 +1233,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        displayNote.isNotEmpty
-                            ? displayNote
-                            : 'Tanpa Catatan',
+                        displayNote.isNotEmpty ? displayNote : 'Tanpa Catatan',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -1262,10 +1266,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               child: Container(
                                 padding: EdgeInsets.symmetric(
-                                  horizontal:
-                                      ResponsiveHelper.wp(context, 1.8),
-                                  vertical:
-                                      ResponsiveHelper.hp(context, 0.2),
+                                  horizontal: ResponsiveHelper.wp(context, 1.8),
+                                  vertical: ResponsiveHelper.hp(context, 0.2),
                                 ),
                                 decoration: BoxDecoration(
                                   color: const Color(0xFFEFF6FF),
@@ -1283,8 +1285,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       color: const Color(0xFF2563EB),
                                     ),
                                     SizedBox(
-                                      width:
-                                          ResponsiveHelper.wp(context, 0.8),
+                                      width: ResponsiveHelper.wp(context, 0.8),
                                     ),
                                     Text(
                                       'Struk',

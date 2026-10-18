@@ -44,6 +44,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   bool _isSaving = false;
   bool _isLoadingCategories = true;
   String? _categoryLoadError;
+  String? _deletingCategoryId;
   bool _isDeleting = false;
   bool _showingDiscardDialog = false;
   bool _discardConfirmed = false;
@@ -571,6 +572,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       AppNotification.showError(context, 'Sesi berakhir. Silakan masuk lagi.');
       return;
     }
+
     final transactionId = widget.existing!['id']?.toString();
     if (transactionId == null || transactionId.isEmpty) {
       AppNotification.showError(
@@ -611,6 +613,138 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       }
     } finally {
       if (mounted) setState(() => _isDeleting = false);
+    }
+  }
+
+  Future<void> _deleteCustomCategory(
+    Map<String, dynamic> category,
+  ) async {
+    final supabase = Supabase.instance.client;
+    final user = supabase.auth.currentUser;
+    if (user == null) {
+      AppNotification.showError(context, 'Sesi berakhir. Silakan masuk lagi.');
+      return;
+    }
+
+    final categoryId = category['id']?.toString();
+    final categoryName = category['name']?.toString() ?? '';
+    if (categoryId == null ||
+        categoryId.isEmpty ||
+        category['user_id']?.toString() != user.id) {
+      AppNotification.showError(context, 'Kategori tidak dapat dihapus.');
+      return;
+    }
+
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(
+            ResponsiveHelper.sp(dialogContext, 18),
+          ),
+        ),
+        title: Text(
+          'Hapus Kategori?',
+          style: TextStyle(
+            color: const Color(0xFF202A3B),
+            fontSize: ResponsiveHelper.sp(dialogContext, 18),
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        content: Text(
+          "Apakah Anda yakin ingin menghapus kategori '$categoryName'?",
+          style: TextStyle(
+            color: const Color(0xFF788397),
+            fontSize: ResponsiveHelper.sp(dialogContext, 14),
+            height: 1.5,
+          ),
+        ),
+        actionsPadding: EdgeInsets.fromLTRB(
+          ResponsiveHelper.wp(dialogContext, 4),
+          0,
+          ResponsiveHelper.wp(dialogContext, 4),
+          ResponsiveHelper.hp(dialogContext, 1.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(
+              'Batal',
+              style:
+                  TextStyle(fontSize: ResponsiveHelper.sp(dialogContext, 14)),
+            ),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFDC4654),
+              foregroundColor: Colors.white,
+              padding: EdgeInsets.symmetric(
+                horizontal: ResponsiveHelper.wp(dialogContext, 4),
+                vertical: ResponsiveHelper.hp(dialogContext, 1.2),
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(
+                  ResponsiveHelper.sp(dialogContext, 10),
+                ),
+              ),
+            ),
+            child: Text(
+              'Hapus',
+              style:
+                  TextStyle(fontSize: ResponsiveHelper.sp(dialogContext, 14)),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || shouldDelete != true || _deletingCategoryId != null) {
+      return;
+    }
+
+    setState(() => _deletingCategoryId = categoryId);
+    try {
+      final deletedRows = await supabase
+          .from('categories')
+          .delete()
+          .eq('id', categoryId)
+          .eq('user_id', user.id)
+          .select('id')
+          .timeout(const Duration(seconds: 20));
+
+      if (deletedRows.isEmpty) {
+        if (mounted) {
+          AppNotification.showError(
+            context,
+            'Kategori tidak ditemukan atau tidak dapat dihapus.',
+          );
+        }
+        return;
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _categories.removeWhere(
+          (item) => item['id']?.toString() == categoryId,
+        );
+        if (_selectedCategoryId == categoryId) {
+          _selectedCategoryId = null;
+        }
+      });
+      AppNotification.showSuccess(
+        context,
+        'Kategori "$categoryName" berhasil dihapus.',
+      );
+    } catch (error) {
+      if (mounted) {
+        final message = error is PostgrestException && error.code == '23503'
+            ? 'Kategori ini masih digunakan oleh transaksi dan tidak dapat dihapus.'
+            : DataErrorMapper.messageFor(error);
+        AppNotification.showError(context, message);
+      }
+    } finally {
+      if (mounted) setState(() => _deletingCategoryId = null);
     }
   }
 
@@ -761,210 +895,210 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     (bottomInset > 0 ? 0 : navBarPadding),
               ),
               child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Tambah Kategori Baru',
-                        style: TextStyle(
-                          fontSize: ResponsiveHelper.sp(dialogCtx, 18),
-                          fontWeight: FontWeight.w700,
-                          color: const Color(0xFF202A3B),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Tambah Kategori Baru',
+                          style: TextStyle(
+                            fontSize: ResponsiveHelper.sp(dialogCtx, 18),
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF202A3B),
+                          ),
                         ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close_rounded),
-                        onPressed: isSubmitting
-                            ? null
-                            : () => Navigator.pop(sheetContext),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: ResponsiveHelper.hp(dialogCtx, 1.5)),
-                  SegmentedButton<String>(
-                    segments: const [
-                      ButtonSegment(
-                        value: 'expense',
-                        label: Text('Pengeluaran'),
-                        icon: Icon(Icons.arrow_downward, size: 16),
-                      ),
-                      ButtonSegment(
-                        value: 'income',
-                        label: Text('Pemasukan'),
-                        icon: Icon(Icons.arrow_upward, size: 16),
-                      ),
-                    ],
-                    selected: {categoryType},
-                    showSelectedIcon: false,
-                    onSelectionChanged: (val) {
-                      setSheetState(() => categoryType = val.first);
-                    },
-                  ),
-                  SizedBox(height: ResponsiveHelper.hp(dialogCtx, 2)),
-                  TextField(
-                    controller: nameController,
-                    autofocus: true,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: InputDecoration(
-                      labelText: 'Nama Kategori',
-                      hintText: 'Contoh: Kopi & Cafe, Servis Mobil',
-                      prefixIcon: const Icon(Icons.label_outline_rounded),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(
-                          ResponsiveHelper.sp(dialogCtx, 12),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: isSubmitting
+                              ? null
+                              : () => Navigator.pop(sheetContext),
                         ),
-                      ),
+                      ],
                     ),
-                  ),
-                  SizedBox(height: ResponsiveHelper.hp(dialogCtx, 2)),
-                  Text(
-                    'Pilih Ikon Kategori',
-                    style: TextStyle(
-                      fontSize: ResponsiveHelper.sp(dialogCtx, 13),
-                      fontWeight: FontWeight.w600,
-                      color: const Color(0xFF64748B),
+                    SizedBox(height: ResponsiveHelper.hp(dialogCtx, 1.5)),
+                    SegmentedButton<String>(
+                      segments: const [
+                        ButtonSegment(
+                          value: 'expense',
+                          label: Text('Pengeluaran'),
+                          icon: Icon(Icons.arrow_downward, size: 16),
+                        ),
+                        ButtonSegment(
+                          value: 'income',
+                          label: Text('Pemasukan'),
+                          icon: Icon(Icons.arrow_upward, size: 16),
+                        ),
+                      ],
+                      selected: {categoryType},
+                      showSelectedIcon: false,
+                      onSelectionChanged: (val) {
+                        setSheetState(() => categoryType = val.first);
+                      },
                     ),
-                  ),
-                  SizedBox(height: ResponsiveHelper.hp(dialogCtx, 1)),
-                  SizedBox(
-                    height: ResponsiveHelper.hp(dialogCtx, 7),
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: CategoryIcon.presetIcons.length,
-                      separatorBuilder: (_, __) =>
-                          SizedBox(width: ResponsiveHelper.wp(dialogCtx, 2.5)),
-                      itemBuilder: (context, index) {
-                        final item = CategoryIcon.presetIcons[index];
-                        final isSelected = item['key'] == selectedIconKey;
-                        return InkWell(
-                          onTap: () => setSheetState(
-                              () => selectedIconKey = item['key'] as String),
+                    SizedBox(height: ResponsiveHelper.hp(dialogCtx, 2)),
+                    TextField(
+                      controller: nameController,
+                      autofocus: true,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: InputDecoration(
+                        labelText: 'Nama Kategori',
+                        hintText: 'Contoh: Kopi & Cafe, Servis Mobil',
+                        prefixIcon: const Icon(Icons.label_outline_rounded),
+                        border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(
                             ResponsiveHelper.sp(dialogCtx, 12),
                           ),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            padding: EdgeInsets.all(
-                                ResponsiveHelper.wp(dialogCtx, 2.8)),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? const Color(0xFF3B82F6)
-                                      .withValues(alpha: 0.15)
-                                  : const Color(0xFFF1F5F9),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: isSelected
-                                    ? const Color(0xFF3B82F6)
-                                    : Colors.transparent,
-                                width: 2,
-                              ),
-                            ),
-                            child: Icon(
-                              item['icon'] as IconData,
-                              size: ResponsiveHelper.sp(dialogCtx, 22),
-                              color: isSelected
-                                  ? const Color(0xFF3B82F6)
-                                  : item['color'] as Color,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  SizedBox(height: ResponsiveHelper.hp(dialogCtx, 3)),
-                  FilledButton(
-                    onPressed: isSubmitting
-                        ? null
-                        : () async {
-                            final name = nameController.text.trim();
-                            if (name.isEmpty) {
-                              AppNotification.showWarning(
-                                dialogCtx,
-                                'Nama kategori wajib diisi.',
-                              );
-                              return;
-                            }
-                            setSheetState(() => isSubmitting = true);
-                            try {
-                              final supabase = Supabase.instance.client;
-                              final inserted = await supabase
-                                  .from('categories')
-                                  .insert({
-                                    'name': name,
-                                    'type': categoryType,
-                                    'icon': selectedIconKey,
-                                    'user_id': user.id,
-                                  })
-                                  .select()
-                                  .timeout(const Duration(seconds: 15));
-
-                              if (sheetContext.mounted) {
-                                Navigator.pop(sheetContext);
-                              }
-                              if (!mounted) return;
-                              AppNotification.showSuccess(
-                                context,
-                                'Kategori "$name" berhasil ditambahkan!',
-                              );
-                              await _loadCategories();
-                              if (inserted.isNotEmpty) {
-                                final newId =
-                                    inserted.first['id']?.toString();
-                                if (mounted) {
-                                  setState(() {
-                                    _type = categoryType;
-                                    _selectedCategoryId = newId;
-                                  });
-                                }
-                              }
-                            } catch (error) {
-                              if (mounted) {
-                                AppNotification.showError(
-                                  context,
-                                  DataErrorMapper.messageFor(error),
-                                );
-                              }
-                            } finally {
-                              if (mounted) {
-                                setSheetState(() => isSubmitting = false);
-                              }
-                            }
-                          },
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF3B82F6),
-                      padding: EdgeInsets.symmetric(
-                        vertical: ResponsiveHelper.hp(dialogCtx, 1.8),
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(
-                          ResponsiveHelper.sp(dialogCtx, 12),
                         ),
                       ),
                     ),
-                    child: isSubmitting
-                        ? const SizedBox.square(
-                            dimension: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
+                    SizedBox(height: ResponsiveHelper.hp(dialogCtx, 2)),
+                    Text(
+                      'Pilih Ikon Kategori',
+                      style: TextStyle(
+                        fontSize: ResponsiveHelper.sp(dialogCtx, 13),
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF64748B),
+                      ),
+                    ),
+                    SizedBox(height: ResponsiveHelper.hp(dialogCtx, 1)),
+                    SizedBox(
+                      height: ResponsiveHelper.hp(dialogCtx, 7),
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: CategoryIcon.presetIcons.length,
+                      separatorBuilder: (_, __) =>
+                          SizedBox(width: ResponsiveHelper.wp(dialogCtx, 2.5)),
+                        itemBuilder: (context, index) {
+                          final item = CategoryIcon.presetIcons[index];
+                          final isSelected = item['key'] == selectedIconKey;
+                          return InkWell(
+                            onTap: () => setSheetState(
+                                () => selectedIconKey = item['key'] as String),
+                            borderRadius: BorderRadius.circular(
+                              ResponsiveHelper.sp(dialogCtx, 12),
                             ),
-                          )
-                        : const Text(
-                            'Simpan Kategori',
-                            style: TextStyle(fontWeight: FontWeight.w700),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              padding: EdgeInsets.all(
+                                  ResponsiveHelper.wp(dialogCtx, 2.8)),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? const Color(0xFF3B82F6)
+                                        .withValues(alpha: 0.15)
+                                    : const Color(0xFFF1F5F9),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: isSelected
+                                      ? const Color(0xFF3B82F6)
+                                      : Colors.transparent,
+                                  width: 2,
+                                ),
+                              ),
+                              child: Icon(
+                                item['icon'] as IconData,
+                                size: ResponsiveHelper.sp(dialogCtx, 22),
+                                color: isSelected
+                                    ? const Color(0xFF3B82F6)
+                                    : item['color'] as Color,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    SizedBox(height: ResponsiveHelper.hp(dialogCtx, 3)),
+                    FilledButton(
+                      onPressed: isSubmitting
+                          ? null
+                          : () async {
+                              final name = nameController.text.trim();
+                              if (name.isEmpty) {
+                                AppNotification.showWarning(
+                                  dialogCtx,
+                                  'Nama kategori wajib diisi.',
+                                );
+                                return;
+                              }
+                              setSheetState(() => isSubmitting = true);
+                              try {
+                                final supabase = Supabase.instance.client;
+                                final inserted = await supabase
+                                    .from('categories')
+                                    .insert({
+                                      'name': name,
+                                      'type': categoryType,
+                                      'icon': selectedIconKey,
+                                      'user_id': user.id,
+                                    })
+                                    .select()
+                                    .timeout(const Duration(seconds: 15));
+
+                                if (sheetContext.mounted) {
+                                  Navigator.pop(sheetContext);
+                                }
+                                if (!mounted) return;
+                                AppNotification.showSuccess(
+                                  context,
+                                  'Kategori "$name" berhasil ditambahkan!',
+                                );
+                                await _loadCategories();
+                                if (inserted.isNotEmpty) {
+                                  final newId =
+                                      inserted.first['id']?.toString();
+                                  if (mounted) {
+                                    setState(() {
+                                      _type = categoryType;
+                                      _selectedCategoryId = newId;
+                                    });
+                                  }
+                                }
+                              } catch (error) {
+                                if (mounted) {
+                                  AppNotification.showError(
+                                    context,
+                                    DataErrorMapper.messageFor(error),
+                                  );
+                                }
+                              } finally {
+                                if (mounted) {
+                                  setSheetState(() => isSubmitting = false);
+                                }
+                              }
+                            },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF3B82F6),
+                        padding: EdgeInsets.symmetric(
+                          vertical: ResponsiveHelper.hp(dialogCtx, 1.8),
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            ResponsiveHelper.sp(dialogCtx, 12),
                           ),
-                  ),
-                ],
+                        ),
+                      ),
+                      child: isSubmitting
+                          ? const SizedBox.square(
+                              dimension: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text(
+                              'Simpan Kategori',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        );
-      },
-    ),
+          );
+        },
+      ),
     );
   }
 
@@ -1241,7 +1375,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       children: [
         Expanded(
           child: DropdownButtonFormField<String>(
-            key: ValueKey(_type),
+            key: ValueKey('$_type-$_selectedCategoryId'),
             initialValue: _selectedCategoryId,
             isExpanded: true,
             validator: (value) => value == null || value.isEmpty
@@ -1261,52 +1395,73 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   ]
                 : categories
                     .map(
-                      (category) {
-                        final isCustom = category['user_id'] != null &&
-                            category['user_id'].toString() == currentUserId;
-                        return DropdownMenuItem<String>(
-                          value: category['id']?.toString(),
-                          child: Row(
-                            children: [
-                              CategoryIcon(
-                                category: category['name']?.toString() ?? '',
-                                iconName: isCustom ? category['icon']?.toString() : null,
-                                size: ResponsiveHelper.sp(context, 20),
+                    (category) {
+                      final isCustom = category['user_id'] != null &&
+                          category['user_id'].toString() == currentUserId;
+                      final categoryName = category['name']?.toString() ?? '';
+                      return DropdownMenuItem<String>(
+                        value: category['id']?.toString(),
+                        child: Row(
+                          children: [
+                            CategoryIcon(
+                              category: category['name']?.toString() ?? '',
+                              iconName: isCustom ? category['icon']?.toString() : null,
+                              size: ResponsiveHelper.sp(context, 20),
+                            ),
+                            SizedBox(width: ResponsiveHelper.wp(context, 2.5)),
+                            Expanded(
+                              child: Text(
+                                category['name']?.toString() ?? '',
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              SizedBox(width: ResponsiveHelper.wp(context, 2.5)),
-                              Expanded(
-                                child: Text(
-                                  category['name']?.toString() ?? '',
-                                  overflow: TextOverflow.ellipsis,
+                            ),
+                            if (isCustom)
+                              IconButton(
+                                onPressed: _deletingCategoryId == null
+                                    ? () {
+                                        Navigator.of(context).pop();
+                                        _deleteCustomCategory(category);
+                                      }
+                                    : null,
+                                tooltip: 'Hapus kategori $categoryName',
+                                visualDensity: VisualDensity.compact,
+                                constraints: const BoxConstraints(
+                                  minWidth: 36,
+                                  minHeight: 36,
+                                ),
+                                padding: EdgeInsets.zero,
+                                icon: Icon(
+                                  Icons.delete_outline_rounded,
+                                  size: ResponsiveHelper.sp(context, 19),
+                                  color: const Color(0xFFDC4654),
                                 ),
                               ),
-                              if (isCustom)
-                                Container(
-                                  padding: EdgeInsets.symmetric(
+                            if (isCustom)
+                              Container(
+                                padding: EdgeInsets.symmetric(
                                     horizontal:
                                         ResponsiveHelper.wp(context, 1.8),
                                     vertical:
                                         ResponsiveHelper.hp(context, 0.2),
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFEFF6FF),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Text(
-                                    'Kustom',
-                                    style: TextStyle(
-                                      fontSize: ResponsiveHelper.sp(context, 10),
-                                      color: const Color(0xFF3B82F6),
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEFF6FF),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  'Kustom',
+                                  style: TextStyle(
+                                    fontSize: ResponsiveHelper.sp(context, 10),
+                                    color: const Color(0xFF3B82F6),
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
-                            ],
-                          ),
-                        );
-                      },
-                    )
-                    .toList(),
+                              ),
+                          ],
+                        ),
+                      );
+                    },
+                  ).toList(),
             onChanged: (categoryId) {
               setState(() => _selectedCategoryId = categoryId);
             },
@@ -1479,8 +1634,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         begin: Alignment.centerLeft,
                         end: Alignment.centerRight,
                       ),
-                      borderRadius:
-                          BorderRadius.circular(ResponsiveHelper.sp(context, 12)),
+                      borderRadius: BorderRadius.circular(
+                          ResponsiveHelper.sp(context, 12)),
                       boxShadow: [
                         BoxShadow(
                           color: _brightIndigo.withValues(alpha: 0.25),
@@ -1513,7 +1668,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                               else
                                 const Icon(Icons.save_outlined,
                                     color: Colors.white),
-                              SizedBox(width: ResponsiveHelper.wp(context, 2.4)),
+                              SizedBox(
+                                  width: ResponsiveHelper.wp(context, 2.4)),
                               Text(
                                 _isSaving ? 'Menyimpan...' : 'Simpan',
                                 style: const TextStyle(
