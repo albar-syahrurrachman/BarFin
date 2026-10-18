@@ -897,16 +897,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Color _categoryColor(String category) {
-    final normalized = category.toLowerCase();
-    if (normalized.contains('makanan')) return const Color(0xFFE18A37);
-    if (normalized.contains('transportasi')) return const Color(0xFF3977C3);
-    if (normalized.contains('belanja')) return const Color(0xFFB34878);
-    if (normalized.contains('tagihan')) return const Color(0xFF7658B6);
-    if (normalized.contains('hiburan')) return _teal;
-    return _teal;
-  }
-
   Widget _summaryMetric(
     BuildContext context,
     String label,
@@ -1112,10 +1102,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final amount = _amountOf(transaction);
     final category =
         transaction['categories']?['name']?.toString() ?? 'Lainnya';
-    final iconName = transaction['categories']?['icon']?.toString();
-    final categoryColor = iconName != null && iconName.isNotEmpty
-        ? CategoryIcon.colorForKey(iconName)
-        : _categoryColor(category);
+    final categoryData = transaction['categories'];
+    final isCustomCategory = categoryData?['user_id'] != null;
+    final iconName = isCustomCategory ? categoryData['icon']?.toString() : null;
+    final categoryColor = CategoryIcon.defaultColor(category, iconName);
 
     final note = transaction['note']?.toString() ?? '';
 
@@ -1157,12 +1147,18 @@ class _HomeScreenState extends State<HomeScreen> {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Center(
-                    child: CategoryIcon(
-                      category: category,
-                      iconName: iconName,
-                      color: categoryColor,
-                      size: ResponsiveHelper.sp(context, 21),
-                    ),
+                    child: isCustomCategory
+                        ? CategoryIcon(
+                            category: category,
+                            iconName: iconName,
+                            color: categoryColor,
+                            size: ResponsiveHelper.sp(context, 21),
+                          )
+                        : Icon(
+                            CategoryIcon.defaultIcon(category),
+                            color: categoryColor,
+                            size: ResponsiveHelper.sp(context, 21),
+                          ),
                   ),
                 ),
                 SizedBox(width: ResponsiveHelper.wp(context, 3.2)),

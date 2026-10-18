@@ -152,7 +152,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     if (enabled) {
       final user = Supabase.instance.client.auth.currentUser;
       if (user == null) {
-        AppNotification.showError(context, 'Sesi berakhir. Silakan masuk lagi.');
+        AppNotification.showError(
+            context, 'Sesi berakhir. Silakan masuk lagi.');
         return;
       }
       if (user.userMetadata?['is_premium'] != true) {
@@ -281,7 +282,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     if (_isSaving || _isDeleting) return;
 
     if (!_isMultiCategory && _selectedCategoryId == null) {
-      AppNotification.showError(context, 'Pilih kategori transaksi terlebih dahulu.');
+      AppNotification.showError(
+          context, 'Pilih kategori transaksi terlebih dahulu.');
       return;
     }
 
@@ -834,7 +836,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     }
     final isPremium = user.userMetadata?['is_premium'] == true;
     final customCategories = _categories
-        .where((c) => c['user_id'] != null && c['user_id'].toString() == user.id)
+        .where(
+            (c) => c['user_id'] != null && c['user_id'].toString() == user.id)
         .toList();
 
     if (!isPremium && customCategories.length >= 3) {
@@ -950,8 +953,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         itemCount: CategoryIcon.presetIcons.length,
-                      separatorBuilder: (_, __) =>
-                          SizedBox(width: ResponsiveHelper.wp(dialogCtx, 2.5)),
+                        separatorBuilder: (_, __) => SizedBox(
+                            width: ResponsiveHelper.wp(dialogCtx, 2.5)),
                         itemBuilder: (context, index) {
                           final item = CategoryIcon.presetIcons[index];
                           final isSelected = item['key'] == selectedIconKey;
@@ -1098,7 +1101,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       return InputDecorator(
         decoration: const InputDecoration(
           labelText: 'Kategori',
-          prefixIcon: Icon(Icons.grid_view_rounded),
         ),
         child: Row(
           children: [
@@ -1116,7 +1118,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       return InputDecorator(
         decoration: const InputDecoration(
           labelText: 'Kategori',
-          prefixIcon: Icon(Icons.grid_view_rounded),
         ),
         child: Row(
           children: [
@@ -1151,7 +1152,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 : null,
             decoration: const InputDecoration(
               labelText: 'Kategori',
-              prefixIcon: Icon(Icons.grid_view_rounded),
             ),
             items: categories.isEmpty
                 ? [
@@ -1161,8 +1161,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       child: Text('Belum ada kategori untuk jenis ini'),
                     )
                   ]
-                : categories
-                    .map(
+                : categories.map(
                     (category) {
                       final isCustom = category['user_id'] != null &&
                           category['user_id'].toString() == currentUserId;
@@ -1173,7 +1172,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                           children: [
                             CategoryIcon(
                               category: category['name']?.toString() ?? '',
-                              iconName: isCustom ? category['icon']?.toString() : null,
+                              iconName: isCustom
+                                  ? category['icon']?.toString()
+                                  : null,
                               size: ResponsiveHelper.sp(context, 20),
                             ),
                             SizedBox(width: ResponsiveHelper.wp(context, 2.5)),
@@ -1207,10 +1208,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             if (isCustom)
                               Container(
                                 padding: EdgeInsets.symmetric(
-                                    horizontal:
-                                        ResponsiveHelper.wp(context, 1.8),
-                                    vertical:
-                                        ResponsiveHelper.hp(context, 0.2),
+                                  horizontal: ResponsiveHelper.wp(context, 1.8),
+                                  vertical: ResponsiveHelper.hp(context, 0.2),
                                 ),
                                 decoration: BoxDecoration(
                                   color: const Color(0xFFEFF6FF),
@@ -1261,12 +1260,12 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       margin: EdgeInsets.only(bottom: ResponsiveHelper.hp(context, 2)),
       padding: EdgeInsets.symmetric(
         horizontal: ResponsiveHelper.wp(context, 3.5),
-        vertical: ResponsiveHelper.hp(context, 0.5),
+        vertical: ResponsiveHelper.hp(context, 0.2),
       ),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(ResponsiveHelper.sp(context, 14)),
-        border: Border.all(color: const Color(0xFFBFDBFE)),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
       child: Row(
         children: [
@@ -1322,8 +1321,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
   Widget _buildMultiCategoryItems(BuildContext context) {
     final categories = filterCategoriesByType(_categories, _type);
-    final currentUserId =
-        Supabase.instance.client.auth.currentUser?.id;
+    final currentUserId = Supabase.instance.client.auth.currentUser?.id;
     var total = 0;
     for (final item in _multiCategoryItems) {
       total += RupiahInputFormatter.parse(item.amountController.text) ?? 0;
@@ -1335,11 +1333,12 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         Container(
           padding: EdgeInsets.symmetric(
             horizontal: ResponsiveHelper.wp(context, 4),
-            vertical: ResponsiveHelper.hp(context, 1.7),
+            vertical: ResponsiveHelper.hp(context, 1.35),
           ),
           decoration: BoxDecoration(
             color: const Color(0xFFEFF6FF),
-            borderRadius: BorderRadius.circular(ResponsiveHelper.sp(context, 14)),
+            borderRadius:
+                BorderRadius.circular(ResponsiveHelper.sp(context, 14)),
             border: Border.all(color: const Color(0xFFBFDBFE)),
           ),
           child: Row(
@@ -1383,12 +1382,12 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   setState(_addMultiCategoryItem);
                 },
           icon: const Icon(Icons.add_rounded),
-          label: const Text('+ Tambah Kategori / Item'),
+          label: const Text('Tambah Item / Kategori'),
           style: OutlinedButton.styleFrom(
             foregroundColor: _royalBlue,
-            side: const BorderSide(color: Color(0xFF93C5FD)),
+            side: const BorderSide(color: Color(0xFFBFDBFE)),
             padding: EdgeInsets.symmetric(
-              vertical: ResponsiveHelper.hp(context, 1.5),
+              vertical: ResponsiveHelper.hp(context, 1.1),
             ),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(
@@ -1409,8 +1408,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     String? currentUserId,
   ) {
     return Container(
-      margin: EdgeInsets.only(bottom: ResponsiveHelper.hp(context, 1.5)),
-      padding: EdgeInsets.all(ResponsiveHelper.wp(context, 3.5)),
+      margin: EdgeInsets.only(bottom: ResponsiveHelper.hp(context, 1.1)),
+      padding: EdgeInsets.all(ResponsiveHelper.wp(context, 3)),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(ResponsiveHelper.sp(context, 14)),
@@ -1419,37 +1418,51 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       child: Column(
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Expanded(
+              Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: ResponsiveHelper.wp(context, 2.5),
+                  vertical: ResponsiveHelper.hp(context, 0.35),
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(20),
+                ),
                 child: Text(
                   'Item ${index + 1}',
                   style: TextStyle(
                     color: const Color(0xFF1E3A8A),
-                    fontSize: ResponsiveHelper.sp(context, 13),
+                    fontSize: ResponsiveHelper.sp(context, 11),
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
+              const Spacer(),
               if (_multiCategoryItems.length > 1)
-                IconButton(
-                  onPressed: _isSaving
-                      ? null
-                      : () => _removeMultiCategoryItem(item),
-                  tooltip: 'Hapus item',
-                  visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints(
-                    minWidth: 36,
-                    minHeight: 36,
-                  ),
-                  icon: const Icon(
-                    Icons.close_rounded,
-                    color: Color(0xFFDC4654),
-                    size: 20,
+                SizedBox(
+                  width: 30,
+                  height: 30,
+                  child: IconButton(
+                    onPressed:
+                        _isSaving ? null : () => _removeMultiCategoryItem(item),
+                    tooltip: 'Hapus item',
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 30,
+                      height: 30,
+                    ),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: Color(0xFFDC4654),
+                      size: 18,
+                    ),
                   ),
                 ),
             ],
           ),
-          SizedBox(height: ResponsiveHelper.hp(context, 0.8)),
+          SizedBox(height: ResponsiveHelper.hp(context, 1)),
           TextFormField(
             controller: item.amountController,
             keyboardType: TextInputType.number,
@@ -1459,11 +1472,16 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               labelText: 'Nominal item',
               prefixIcon: Icon(Icons.payments_outlined),
               prefixText: 'Rp ',
+              isDense: true,
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 12,
+              ),
             ),
           ),
-          SizedBox(height: ResponsiveHelper.hp(context, 1.5)),
+          SizedBox(height: ResponsiveHelper.hp(context, 1.1)),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
                 child: DropdownButtonFormField<String>(
@@ -1475,7 +1493,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       : null,
                   decoration: const InputDecoration(
                     labelText: 'Kategori',
-                    prefixIcon: Icon(Icons.grid_view_rounded),
+                    isDense: true,
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 11,
+                    ),
                   ),
                   items: categories.isEmpty
                       ? [
@@ -1521,36 +1543,49 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 ),
               ),
               SizedBox(width: ResponsiveHelper.wp(context, 1.5)),
-              IconButton.filledTonal(
-                onPressed: _isSaving
-                    ? null
-                    : () => _showAddCategorySheet(targetItem: item),
-                tooltip: 'Tambah Kategori Baru',
-                icon: const Icon(Icons.add_rounded),
-                style: IconButton.styleFrom(
-                  backgroundColor: const Color(0xFFEFF6FF),
-                  foregroundColor: _royalBlue,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(
-                      ResponsiveHelper.sp(context, 12),
+              SizedBox(
+                width: 48,
+                height: 48,
+                child: IconButton.filledTonal(
+                  onPressed: _isSaving
+                      ? null
+                      : () => _showAddCategorySheet(targetItem: item),
+                  tooltip: 'Tambah Kategori Baru',
+                  icon: const Icon(Icons.add_rounded),
+                  style: IconButton.styleFrom(
+                    backgroundColor: const Color(0xFFEFF6FF),
+                    foregroundColor: _royalBlue,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                        ResponsiveHelper.sp(context, 12),
+                      ),
+                      side: const BorderSide(color: Color(0xFFBFDBFE)),
                     ),
-                    side: const BorderSide(color: Color(0xFFBFDBFE)),
+                    padding: EdgeInsets.zero,
                   ),
-                  padding: EdgeInsets.all(ResponsiveHelper.wp(context, 3.2)),
                 ),
               ),
             ],
           ),
-          SizedBox(height: ResponsiveHelper.hp(context, 1.5)),
+          SizedBox(height: ResponsiveHelper.hp(context, 1.1)),
           TextFormField(
             controller: item.noteController,
             textCapitalization: TextCapitalization.sentences,
             maxLength: 80,
             maxLines: 1,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Catatan / Keterangan singkat (opsional)',
-              prefixIcon: Icon(Icons.notes_rounded),
+              prefixIcon: const Icon(Icons.notes_rounded),
               counterText: '',
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 11,
+              ),
+              prefixIconConstraints: BoxConstraints(
+                minWidth: ResponsiveHelper.wp(context, 12),
+                minHeight: 40,
+              ),
             ),
           ),
         ],
@@ -1671,10 +1706,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     controller: _descriptionController,
                     textCapitalization: TextCapitalization.sentences,
                     maxLines: 3,
-                    validator: (value) =>
-                        value == null || value.trim().isEmpty
-                            ? 'Keterangan tidak boleh kosong'
-                            : null,
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Keterangan tidak boleh kosong'
+                        : null,
                     decoration: const InputDecoration(
                       labelText: 'Keterangan / Catatan',
                       prefixIcon: Icon(Icons.notes),
@@ -1685,6 +1719,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   _categoryField(context),
                   SizedBox(height: ResponsiveHelper.hp(context, 2)),
                 ],
+                if (_isMultiCategory)
+                  SizedBox(height: ResponsiveHelper.hp(context, 2)),
                 InkWell(
                   onTap: _selectDate,
                   borderRadius:
@@ -1791,6 +1827,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     ),
                   ),
                 ],
+                SizedBox(
+                  height: MediaQuery.of(context).padding.bottom +
+                      ResponsiveHelper.hp(context, 4),
+                ),
               ],
             ),
           ),

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/services.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -10,6 +10,7 @@ import 'package:albarfin_ai/helpers/data_error_mapper.dart';
 import 'package:albarfin_ai/helpers/date_formatter.dart';
 import 'package:albarfin_ai/helpers/rupiah_input_formatter.dart';
 import 'package:albarfin_ai/helpers/transaction_category_filter.dart';
+import 'package:albarfin_ai/widgets/category_icon.dart';
 
 void main() {
   setUpAll(() => initializeDateFormatting('id_ID'));
@@ -229,6 +230,54 @@ void main() {
     test('returns an empty result when the selected type has no categories',
         () {
       expect(filterCategoriesByType(categories, 'transfer'), isEmpty);
+    });
+  });
+
+  group('CategoryIcon defaults', () {
+    test('falls back to category names when explicit icon keys are invalid',
+        () {
+      expect(
+        CategoryIcon.defaultIcon('Makanan & Minuman', 'unknown_icon'),
+        Icons.restaurant,
+      );
+      expect(
+        CategoryIcon.defaultIcon('Belanja', 'unknown_icon'),
+        Icons.shopping_bag,
+      );
+      expect(
+        CategoryIcon.defaultIcon('Makanan & Minuman'),
+        Icons.restaurant,
+      );
+      expect(
+        CategoryIcon.defaultIcon('Makanan & Minuman', ''),
+        Icons.restaurant,
+      );
+    });
+
+    test('uses category colors when explicit icon keys are invalid', () {
+      expect(
+        CategoryIcon.defaultColor('Makanan & Minuman', 'unknown_icon'),
+        const Color(0xFFE18A37),
+      );
+      expect(
+        CategoryIcon.defaultColor('Belanja', 'unknown_icon'),
+        const Color(0xFFB34878),
+      );
+      expect(
+        CategoryIcon.defaultColor('Belanja'),
+        const Color(0xFFB34878),
+      );
+    });
+
+    test('keeps valid preset icon and color overrides', () {
+      expect(
+        CategoryIcon.defaultIcon('Makanan', 'shopping_bag'),
+        Icons.shopping_bag_rounded,
+      );
+      expect(
+        CategoryIcon.defaultColor('Makanan', 'shopping_bag'),
+        const Color(0xFFB34878),
+      );
     });
   });
 }

@@ -20,22 +20,102 @@ class CategoryIcon extends StatelessWidget {
   final Color? color;
 
   static const List<Map<String, dynamic>> presetIcons = [
-    {'key': 'restaurant', 'label': 'Makanan', 'icon': Icons.restaurant, 'color': Color(0xFFE18A37)},
-    {'key': 'coffee', 'label': 'Kopi & Cafe', 'icon': Icons.local_cafe_rounded, 'color': Color(0xFF8D6E63)},
-    {'key': 'shopping_bag', 'label': 'Belanja', 'icon': Icons.shopping_bag_rounded, 'color': Color(0xFFB34878)},
-    {'key': 'directions_car', 'label': 'Transport', 'icon': Icons.directions_car_rounded, 'color': Color(0xFF3977C3)},
-    {'key': 'home', 'label': 'Tempat Tinggal', 'icon': Icons.home_rounded, 'color': Color(0xFF6366F1)},
-    {'key': 'receipt_long', 'label': 'Tagihan', 'icon': Icons.receipt_long_rounded, 'color': Color(0xFF7658B6)},
-    {'key': 'movie', 'label': 'Hiburan', 'icon': Icons.movie_rounded, 'color': Color(0xFF10B981)},
-    {'key': 'fitness_center', 'label': 'Olahraga', 'icon': Icons.fitness_center_rounded, 'color': Color(0xFFEF4444)},
-    {'key': 'medical_services', 'label': 'Kesehatan', 'icon': Icons.medical_services_rounded, 'color': Color(0xFF06B6D4)},
-    {'key': 'school', 'label': 'Pendidikan', 'icon': Icons.school_rounded, 'color': Color(0xFF3B82F6)},
-    {'key': 'pets', 'label': 'Hewan', 'icon': Icons.pets_rounded, 'color': Color(0xFFF59E0B)},
-    {'key': 'flight', 'label': 'Liburan', 'icon': Icons.flight_rounded, 'color': Color(0xFF0EA5E9)},
-    {'key': 'payments', 'label': 'Gaji', 'icon': Icons.payments_rounded, 'color': Color(0xFF10B981)},
-    {'key': 'trending_up', 'label': 'Investasi', 'icon': Icons.trending_up_rounded, 'color': Color(0xFF10B981)},
-    {'key': 'card_giftcard', 'label': 'Hadiah / Bonus', 'icon': Icons.card_giftcard_rounded, 'color': Color(0xFFEC4899)},
-    {'key': 'grid_view', 'label': 'Lainnya', 'icon': Icons.grid_view_rounded, 'color': Color(0xFF64748B)},
+    {
+      'key': 'restaurant',
+      'label': 'Makanan',
+      'icon': Icons.restaurant,
+      'color': Color(0xFFE18A37)
+    },
+    {
+      'key': 'coffee',
+      'label': 'Kopi & Cafe',
+      'icon': Icons.local_cafe_rounded,
+      'color': Color(0xFF8D6E63)
+    },
+    {
+      'key': 'shopping_bag',
+      'label': 'Belanja',
+      'icon': Icons.shopping_bag_rounded,
+      'color': Color(0xFFB34878)
+    },
+    {
+      'key': 'directions_car',
+      'label': 'Transport',
+      'icon': Icons.directions_car_rounded,
+      'color': Color(0xFF3977C3)
+    },
+    {
+      'key': 'home',
+      'label': 'Tempat Tinggal',
+      'icon': Icons.home_rounded,
+      'color': Color(0xFF6366F1)
+    },
+    {
+      'key': 'receipt_long',
+      'label': 'Tagihan',
+      'icon': Icons.receipt_long_rounded,
+      'color': Color(0xFF7658B6)
+    },
+    {
+      'key': 'movie',
+      'label': 'Hiburan',
+      'icon': Icons.movie_rounded,
+      'color': Color(0xFF10B981)
+    },
+    {
+      'key': 'fitness_center',
+      'label': 'Olahraga',
+      'icon': Icons.fitness_center_rounded,
+      'color': Color(0xFFEF4444)
+    },
+    {
+      'key': 'medical_services',
+      'label': 'Kesehatan',
+      'icon': Icons.medical_services_rounded,
+      'color': Color(0xFF06B6D4)
+    },
+    {
+      'key': 'school',
+      'label': 'Pendidikan',
+      'icon': Icons.school_rounded,
+      'color': Color(0xFF3B82F6)
+    },
+    {
+      'key': 'pets',
+      'label': 'Hewan',
+      'icon': Icons.pets_rounded,
+      'color': Color(0xFFF59E0B)
+    },
+    {
+      'key': 'flight',
+      'label': 'Liburan',
+      'icon': Icons.flight_rounded,
+      'color': Color(0xFF0EA5E9)
+    },
+    {
+      'key': 'payments',
+      'label': 'Gaji',
+      'icon': Icons.payments_rounded,
+      'color': Color(0xFF10B981)
+    },
+    {
+      'key': 'trending_up',
+      'label': 'Investasi',
+      'icon': Icons.trending_up_rounded,
+      'color': Color(0xFF10B981)
+    },
+    {
+      'key': 'card_giftcard',
+      'label': 'Hadiah / Bonus',
+      'icon': Icons.card_giftcard_rounded,
+      'color': Color(0xFFEC4899)
+    },
+    {
+      'key': 'grid_view',
+      'label': 'Lainnya',
+      'icon': Icons.grid_view_rounded,
+      'color': Color(0xFF64748B)
+    },
   ];
 
   static IconData iconForKey(String? key) {
@@ -92,7 +172,7 @@ class CategoryIcon extends StatelessWidget {
 
   /// Ikon Material Icons bawaan sebagai fallback
   static IconData defaultIcon(String category, [String? explicitIcon]) {
-    if (explicitIcon != null && explicitIcon.isNotEmpty) {
+    if (isPresetKey(explicitIcon)) {
       return iconForKey(explicitIcon);
     }
     final normalized = category.toLowerCase().trim();
@@ -129,15 +209,21 @@ class CategoryIcon extends StatelessWidget {
 
   /// Warna default kategori
   static Color defaultColor(String category, [String? explicitIcon]) {
-    if (explicitIcon != null && explicitIcon.isNotEmpty) {
+    if (isPresetKey(explicitIcon)) {
       return colorForKey(explicitIcon);
     }
     final normalized = category.toLowerCase().trim();
     if (normalized.contains('makan') || normalized.contains('minum')) {
       return const Color(0xFFE18A37);
     }
+    if (normalized.contains('kopi') || normalized.contains('cafe')) {
+      return const Color(0xFF8D6E63);
+    }
     if (normalized.contains('transport')) return const Color(0xFF3977C3);
     if (normalized.contains('belanja')) return const Color(0xFFB34878);
+    if (normalized.contains('rumah') || normalized.contains('tempat tinggal')) {
+      return const Color(0xFF6366F1);
+    }
     if (normalized.contains('tagihan') || normalized.contains('utilitas')) {
       return const Color(0xFF7658B6);
     }
@@ -145,6 +231,19 @@ class CategoryIcon extends StatelessWidget {
     if (normalized.contains('gaji') || normalized.contains('bonus')) {
       return const Color(0xFF10B981);
     }
+    if (normalized.contains('olahraga') || normalized.contains('gym')) {
+      return const Color(0xFFEF4444);
+    }
+    if (normalized.contains('kesehatan')) return const Color(0xFF06B6D4);
+    if (normalized.contains('pendidikan')) return const Color(0xFF3B82F6);
+    if (normalized.contains('hewan') || normalized.contains('pet')) {
+      return const Color(0xFFF59E0B);
+    }
+    if (normalized.contains('liburan') || normalized.contains('wisata')) {
+      return const Color(0xFF0EA5E9);
+    }
+    if (normalized.contains('invest')) return const Color(0xFF10B981);
+    if (normalized.contains('hadiah')) return const Color(0xFFEC4899);
     return const Color(0xFF3B82F6);
   }
 
