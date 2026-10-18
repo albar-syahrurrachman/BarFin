@@ -244,18 +244,29 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         title: Row(
           children: [
-            Icon(
-              Icons.workspace_premium_rounded,
-              color: const Color(0xFFF59E0B),
-              size: ResponsiveHelper.sp(dialogContext, 24),
+            Container(
+              padding: EdgeInsets.all(ResponsiveHelper.wp(dialogContext, 2)),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEFF6FF),
+                borderRadius: BorderRadius.circular(
+                  ResponsiveHelper.sp(dialogContext, 10),
+                ),
+              ),
+              child: Icon(
+                Icons.workspace_premium_rounded,
+                color: _royalBlue,
+                size: ResponsiveHelper.sp(dialogContext, 22),
+              ),
             ),
-            SizedBox(width: ResponsiveHelper.wp(dialogContext, 2)),
-            Text(
-              'Kuota Ekspor Habis',
-              style: TextStyle(
-                color: const Color(0xFF202A3B),
-                fontSize: ResponsiveHelper.sp(dialogContext, 18),
-                fontWeight: FontWeight.w700,
+            SizedBox(width: ResponsiveHelper.wp(dialogContext, 3)),
+            Expanded(
+              child: Text(
+                'Kuota Ekspor Habis',
+                style: TextStyle(
+                  color: const Color(0xFF202A3B),
+                  fontSize: ResponsiveHelper.sp(dialogContext, 17),
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ],
@@ -281,11 +292,13 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () => Navigator.pop(dialogContext),
             child: Text(
               'Nanti Saja',
-              style:
-                  TextStyle(fontSize: ResponsiveHelper.sp(dialogContext, 14)),
+              style: TextStyle(
+                color: const Color(0xFF64748B),
+                fontSize: ResponsiveHelper.sp(dialogContext, 14),
+              ),
             ),
           ),
-          FilledButton(
+          FilledButton.icon(
             onPressed: () {
               Navigator.pop(dialogContext);
               Navigator.of(context).push(
@@ -294,9 +307,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               );
             },
+            icon: const Icon(
+              Icons.workspace_premium_rounded,
+              size: 18,
+              color: Colors.white,
+            ),
+            label: const Text('Beli Lisensi PRO'),
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFF59E0B),
-              foregroundColor: const Color(0xFF0F172A),
+              backgroundColor: _royalBlue,
+              foregroundColor: Colors.white,
               padding: EdgeInsets.symmetric(
                 horizontal: ResponsiveHelper.wp(dialogContext, 4),
                 vertical: ResponsiveHelper.hp(dialogContext, 1.2),
@@ -305,13 +324,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 borderRadius: BorderRadius.circular(
                   ResponsiveHelper.sp(dialogContext, 10),
                 ),
-              ),
-            ),
-            child: Text(
-              'Upgrade ke PRO (Rp 49.000)',
-              style: TextStyle(
-                fontSize: ResponsiveHelper.sp(dialogContext, 14),
-                fontWeight: FontWeight.w600,
               ),
             ),
           ),
@@ -589,12 +601,21 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           title: Row(
             children: [
-              Icon(
-                Icons.workspace_premium_rounded,
-                color: const Color(0xFFF59E0B),
-                size: ResponsiveHelper.sp(dialogContext, 24),
+              Container(
+                padding: EdgeInsets.all(ResponsiveHelper.wp(dialogContext, 2)),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(
+                    ResponsiveHelper.sp(dialogContext, 10),
+                  ),
+                ),
+                child: Icon(
+                  Icons.workspace_premium_rounded,
+                  color: _royalBlue,
+                  size: ResponsiveHelper.sp(dialogContext, 22),
+                ),
               ),
-              SizedBox(width: ResponsiveHelper.wp(dialogContext, 2)),
+              SizedBox(width: ResponsiveHelper.wp(dialogContext, 3)),
               Expanded(
                 child: Text(
                   'Rentang Tanggal Khusus',
@@ -640,11 +661,19 @@ class _HomeScreenState extends State<HomeScreen> {
                   MaterialPageRoute(builder: (_) => const PremiumScreen()),
                 );
               },
-              icon: const Icon(Icons.star_rounded, size: 18),
+              icon: const Icon(
+                Icons.workspace_premium_rounded,
+                size: 18,
+                color: Colors.white,
+              ),
               label: const Text('Beli Lisensi PRO'),
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFF59E0B),
-                foregroundColor: const Color(0xFF0F172A),
+                backgroundColor: _royalBlue,
+                foregroundColor: Colors.white,
+                padding: EdgeInsets.symmetric(
+                  horizontal: ResponsiveHelper.wp(dialogContext, 4),
+                  vertical: ResponsiveHelper.hp(dialogContext, 1.2),
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(
                     ResponsiveHelper.sp(dialogContext, 10),
