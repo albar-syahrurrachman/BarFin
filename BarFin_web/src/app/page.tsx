@@ -24,7 +24,7 @@ import {
   X,
 } from 'lucide-react';
 
-const FALLBACK_VERSION = 'v7.11.27+7';
+const FALLBACK_VERSION = 'v7.11.27';
 const FALLBACK_APK_URL =
   'https://github.com/AlbarDoang/BarFin/releases/latest/download/BarFin.apk';
 const RELEASE_API_URL =
@@ -152,9 +152,10 @@ export default function LandingPage() {
         const apk = release.assets?.find((asset) =>
           asset.name.toLowerCase().endsWith('.apk'),
         );
-        const releaseVersion = release.tag_name.startsWith('v')
+        const rawTag = release.tag_name.startsWith('v')
           ? release.tag_name
           : `v${release.tag_name}`;
+        const releaseVersion = rawTag.split('+')[0];
 
         setVersion(releaseVersion);
         if (apk?.browser_download_url) {
@@ -174,7 +175,7 @@ export default function LandingPage() {
 
   return (
     <main className="min-h-screen overflow-hidden bg-white text-slate-900">
-      <header className="fixed inset-x-0 top-0 z-50 border-b border-white/50 bg-white/85 backdrop-blur-xl">
+      <header className="fixed inset-x-0 top-0 z-50 border-b border-blue-500/15 bg-[#071638]/90 backdrop-blur-xl transition-all duration-200">
         <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-5 sm:px-8">
           <a href="#" className="flex items-center gap-3" aria-label="BarFin beranda">
             <Image
@@ -182,35 +183,35 @@ export default function LandingPage() {
               alt="Logo BarFin"
               width={44}
               height={44}
-              className="rounded-xl"
+              className="rounded-xl shadow-md shadow-black/20"
               priority
             />
             <span className="leading-tight">
-              <span className="block text-lg font-extrabold tracking-tight text-[#1E3A8A]">
+              <span className="block text-lg font-extrabold tracking-tight text-white">
                 BarFin
               </span>
-              <span className="block text-[11px] font-medium text-slate-500">
+              <span className="block text-[11px] font-medium text-blue-200/70">
                 Catatan Keuangan Cerdas
               </span>
             </span>
           </a>
 
-          <nav className="hidden items-center gap-8 text-sm font-semibold text-slate-600 lg:flex">
-            <a className="transition hover:text-blue-700" href="#fitur">Fitur</a>
-            <a className="transition hover:text-blue-700" href="#keunggulan">Keunggulan</a>
-            <a className="transition hover:text-blue-700" href="#premium">Paket Premium</a>
-            <a className="transition hover:text-blue-700" href="#faq">FAQ</a>
+          <nav className="hidden items-center gap-8 text-sm font-semibold text-blue-100/80 lg:flex">
+            <a className="transition hover:text-white" href="#fitur">Fitur</a>
+            <a className="transition hover:text-white" href="#keunggulan">Keunggulan</a>
+            <a className="transition hover:text-white" href="#premium">Paket Premium</a>
+            <a className="transition hover:text-white" href="#faq">FAQ</a>
           </nav>
 
           <DownloadLink
             href={apkUrl}
             version={version}
-            className="hidden items-center gap-2 rounded-xl bg-[#1E3A8A] px-4 py-3 text-sm font-bold text-white shadow-lg shadow-blue-900/15 transition hover:-translate-y-0.5 hover:bg-blue-800 sm:flex"
+            className="hidden items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-blue-900/40 transition hover:-translate-y-0.5 hover:bg-blue-500 sm:flex"
           />
 
           <button
             type="button"
-            className="rounded-xl border border-slate-200 p-2.5 text-slate-700 lg:hidden"
+            className="rounded-xl border border-blue-400/20 bg-white/5 p-2.5 text-blue-100 transition hover:bg-white/10 lg:hidden"
             aria-label={isMenuOpen ? 'Tutup menu' : 'Buka menu'}
             aria-expanded={isMenuOpen}
             onClick={() => setIsMenuOpen((open) => !open)}
@@ -219,7 +220,7 @@ export default function LandingPage() {
           </button>
         </div>
         {isMenuOpen && (
-          <nav className="border-t border-slate-100 bg-white px-5 py-4 shadow-xl lg:hidden">
+          <nav className="border-t border-blue-500/15 bg-[#071638]/95 px-5 py-4 shadow-2xl backdrop-blur-xl lg:hidden">
             <div className="mx-auto flex max-w-7xl flex-col gap-1">
               {[
                 ['Fitur', '#fitur'],
@@ -231,7 +232,7 @@ export default function LandingPage() {
                   key={href}
                   href={href}
                   onClick={closeMenu}
-                  className="rounded-lg px-3 py-3 text-sm font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-800"
+                  className="rounded-lg px-3 py-3 text-sm font-semibold text-blue-100 hover:bg-white/10 hover:text-white"
                 >
                   {label}
                 </a>
@@ -239,7 +240,7 @@ export default function LandingPage() {
               <DownloadLink
                 href={apkUrl}
                 version={version}
-                className="mt-2 flex items-center justify-center gap-2 rounded-xl bg-[#1E3A8A] px-4 py-3 text-sm font-bold text-white"
+                className="mt-2 flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white shadow-md shadow-blue-950/50"
               />
             </div>
           </nav>
