@@ -13,9 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "BarFin Admin - Pusat Kontrol & Lisensi PRO",
+  title: "BarFin — Catatan Keuangan Cerdas",
   description:
-    "Panel admin resmi BarFin untuk manajemen lisensi, monitoring transaksi, dan analitik bisnis.",
+    "Kelola keuangan lebih cerdas, rapi, dan tanpa ribet. Catat transaksi harian, gunakan multi-kategori, dan ekspor laporan dengan BarFin.",
 };
 
 export default function RootLayout({
