@@ -119,7 +119,7 @@ class _LicenseDialogState extends State<_LicenseDialog> {
               autofocus: true,
               enabled: !_isSubmitting,
               decoration: InputDecoration(
-                hintText: 'Contoh: BARFINPRO2026',
+                hintText: 'Masukkan kode lisensi Anda',
                 hintStyle: TextStyle(
                   fontSize: ResponsiveHelper.sp(context, 13),
                   color: const Color(0xFF94A3B8),
@@ -396,7 +396,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                         ),
                         child: Text(
                           isPremium
-                              ? '👑 STATUS: MEMBER PRO AKTIF'
+                              ? '👑 STATUS: MEMBER PREMIUM AKTIF'
                               : '👑 PROMO PERILISAN RESMI',
                           textAlign: TextAlign.center,
                           style: TextStyle(
@@ -471,14 +471,14 @@ class _PremiumScreenState extends State<PremiumScreen> {
                   ),
                 ),
                 SizedBox(height: ResponsiveHelper.hp(context, 1.5)),
-                _feature('👑 Badge Eksklusif PRO di profil kamu.'),
+                _feature('👑 Badge Eksklusif Premium di profil kamu.'),
                 _feature(
                     '📑 Ekspor laporan keuangan Excel (.xlsx) tanpa batas.'),
                 _feature('🎨 Kustomisasi kategori transaksi tanpa batasan.'),
                 _feature(
                     '📅 Filter rentang tanggal transaksi bebas (Custom Date Range).'),
                 _feature(
-                    '📸 Lampirkan foto bukti transaksi & struk di cloud tanpa batas.'),
+                    '🛒 Catat transaksi Multi-Kategori sekaligus (Split belanja supermarket/mall).'),
                 _feature(
                   '⚡ Sinkronisasi cloud database Supabase prioritas tinggi.',
                 ),
@@ -498,7 +498,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                     label: Text(
                       isPremium
                           ? 'Hubungi Customer Service VIP via WhatsApp'
-                          : 'Beli Lisensi PRO via WhatsApp',
+                          : 'Beli Lisensi Premium via WhatsApp',
                       textAlign: TextAlign.center,
                     ),
                     style: FilledButton.styleFrom(

@@ -1,7 +1,4 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../helpers/date_formatter.dart';
@@ -17,6 +14,25 @@ class TransactionDeleteResult {
   const TransactionDeleteResult(this.transaction);
 
   final Map<String, dynamic> transaction;
+}
+
+class _MultiCategoryItem {
+  _MultiCategoryItem() {
+    amountController.addListener(_onChanged);
+    noteController.addListener(_onChanged);
+  }
+
+  final amountController = TextEditingController();
+  final noteController = TextEditingController();
+  String? categoryId;
+  VoidCallback? onChanged;
+
+  void _onChanged() => onChanged?.call();
+
+  void dispose() {
+    amountController.dispose();
+    noteController.dispose();
+  }
 }
 
 class AddTransactionScreen extends StatefulWidget {
@@ -37,6 +53,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
   final _descriptionController = TextEditingController();
+  final List<_MultiCategoryItem> _multiCategoryItems = [];
   List<Map<String, dynamic>> _categories = [];
   String? _selectedCategoryId;
   String _type = 'expense';
@@ -48,9 +65,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   bool _isDeleting = false;
   bool _showingDiscardDialog = false;
   bool _discardConfirmed = false;
-  String? _receiptUrl;
-  XFile? _receiptFile;
-  final _picker = ImagePicker();
+  bool _isMultiCategory = false;
 
   bool get _isDirty {
     final existing = widget.existing;
@@ -58,21 +73,24 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       return _amountController.text.isNotEmpty ||
           _descriptionController.text.trim().isNotEmpty ||
           _selectedCategoryId != null ||
-          _receiptFile != null;
+          _isMultiCategory ||
+          _multiCategoryItems.any(
+            (item) =>
+                item.amountController.text.isNotEmpty ||
+                item.noteController.text.trim().isNotEmpty ||
+                item.categoryId != null,
+          );
     }
     final originalAmount = _formatAmount(existing['amount']);
     final originalDate = DateFormatter.parseDate(
       existing['transaction_date']?.toString(),
     );
-    final originalReceiptUrl = existing['receipt_url']?.toString();
     return _type != existing['type'] ||
         _amountController.text != originalAmount ||
         _descriptionController.text != (existing['note']?.toString() ?? '') ||
         _selectedCategoryId != existing['category_id']?.toString() ||
         originalDate == null ||
-        !_sameDate(_transactionDate, originalDate) ||
-        _receiptFile != null ||
-        _receiptUrl != originalReceiptUrl;
+        !_sameDate(_transactionDate, originalDate);
   }
 
   static bool _sameDate(DateTime first, DateTime second) {
@@ -95,6 +113,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   void dispose() {
     _amountController.dispose();
     _descriptionController.dispose();
+    for (final item in _multiCategoryItems) {
+      item.dispose();
+    }
     super.dispose();
   }
 
@@ -103,13 +124,13 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     super.initState();
     _amountController.addListener(_onFormValueChanged);
     _descriptionController.addListener(_onFormValueChanged);
+    _addMultiCategoryItem();
     final existing = widget.existing;
     if (existing != null) {
       _type = existing['type']?.toString() ?? 'expense';
       _amountController.text = _formatAmount(existing['amount']);
       _descriptionController.text = existing['note']?.toString() ?? '';
       _selectedCategoryId = existing['category_id']?.toString();
-      _receiptUrl = existing['receipt_url']?.toString();
       _transactionDate = DateFormatter.parseDate(
             existing['transaction_date']?.toString(),
           ) ??
@@ -120,6 +141,37 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
   void _onFormValueChanged() {
     if (mounted) setState(() {});
+  }
+
+  void _addMultiCategoryItem() {
+    final item = _MultiCategoryItem()..onChanged = _onFormValueChanged;
+    _multiCategoryItems.add(item);
+  }
+
+  void _setMultiCategoryMode(bool enabled) {
+    if (enabled) {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) {
+        AppNotification.showError(context, 'Sesi berakhir. Silakan masuk lagi.');
+        return;
+      }
+      if (user.userMetadata?['is_premium'] != true) {
+        _showUpgradeDialog(
+          'Mode Multi-Kategori Premium',
+          'Fitur Multi-Kategori adalah fitur eksklusif BarFin Premium! Catat banyak kategori belanjaan sekaligus dalam satu transaksi. Upgrade ke Premium untuk membuka fitur ini selamanya.',
+        );
+        return;
+      }
+    }
+    setState(() => _isMultiCategory = enabled);
+  }
+
+  void _removeMultiCategoryItem(_MultiCategoryItem item) {
+    if (_multiCategoryItems.length <= 1) return;
+    setState(() {
+      _multiCategoryItems.remove(item);
+      item.dispose();
+    });
   }
 
   Future<void> _loadCategories() async {
@@ -174,6 +226,16 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             )) {
           _selectedCategoryId = null;
         }
+        for (final item in _multiCategoryItems) {
+          if (item.categoryId != null &&
+              !_categories.any(
+                (category) =>
+                    category['id']?.toString() == item.categoryId &&
+                    category['type'] == _type,
+              )) {
+            item.categoryId = null;
+          }
+        }
       });
     } catch (error) {
       if (!mounted) return;
@@ -218,12 +280,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   Future<void> _saveTransaction() async {
     if (_isSaving || _isDeleting) return;
 
-    final categoryId = _selectedCategoryId;
-    if (categoryId == null) {
-      AppNotification.showError(
-        context,
-        'Pilih kategori transaksi terlebih dahulu.',
-      );
+    if (!_isMultiCategory && _selectedCategoryId == null) {
+      AppNotification.showError(context, 'Pilih kategori transaksi terlebih dahulu.');
       return;
     }
 
@@ -235,11 +293,20 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       AppNotification.showError(context, 'Sesi berakhir. Silakan masuk lagi.');
       return;
     }
+    final isPremium = user.userMetadata?['is_premium'] == true;
+    if (_isMultiCategory && !isPremium) {
+      setState(() => _isMultiCategory = false);
+      await _showUpgradeDialog(
+        'Mode Multi-Kategori Premium',
+        'Fitur Multi-Kategori adalah fitur eksklusif BarFin Premium! Catat banyak kategori belanjaan sekaligus dalam satu transaksi. Upgrade ke Premium untuk membuka fitur ini selamanya.',
+      );
+      return;
+    }
     final amount = RupiahInputFormatter.parse(_amountController.text);
     final type = _type;
     final note = _descriptionController.text.trim();
     final transactionDate = _transactionDate;
-    if (amount == null) {
+    if (!_isMultiCategory && amount == null) {
       AppNotification.showError(
         context,
         'Nominal transaksi tidak boleh kosong.',
@@ -249,93 +316,36 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
     setState(() => _isSaving = true);
     try {
-      String? uploadedReceiptUrl = _receiptUrl;
-      if (_receiptFile != null) {
-        try {
-          final bytes = await _receiptFile!.readAsBytes();
-          final fileName = 'receipt_${DateTime.now().millisecondsSinceEpoch}.jpg';
-          final path = '${user.id}/$fileName';
-          final storage = supabase.storage.from('avatars');
-          await storage.uploadBinary(
-            path,
-            bytes,
-            fileOptions: const FileOptions(
-              upsert: true,
-              contentType: 'image/jpeg',
-            ),
-          ).timeout(const Duration(seconds: 15));
-          uploadedReceiptUrl = storage.getPublicUrl(path);
-
-          // Update kuota receipt jika bukan pengguna premium (non-blocking)
-          try {
-            final isPremium = user.userMetadata?['is_premium'] == true;
-            if (!isPremium) {
-              final now = DateTime.now();
-              final currentMonthKey =
-                  '${now.year}-${now.month.toString().padLeft(2, '0')}';
-              final lastMonthKey =
-                  user.userMetadata?['receipt_month']?.toString();
-              final currentCount = lastMonthKey == currentMonthKey
-                  ? (user.userMetadata?['receipt_count'] as num?)?.toInt() ?? 0
-                  : 0;
-              await supabase.auth.updateUser(
-                UserAttributes(
-                  data: {
-                    ...?user.userMetadata,
-                    'receipt_month': currentMonthKey,
-                    'receipt_count': currentCount + 1,
-                  },
-                ),
-              );
-            }
-          } catch (metaError) {
-            debugPrint('[ReceiptQuota] Update quota error: $metaError');
-          }
-        } catch (uploadError) {
-          debugPrint('[ReceiptUpload] Upload error: $uploadError');
-          if (mounted) {
-            AppNotification.showError(
-              context,
-              'Gagal mengunggah foto struk. Periksa koneksi internet Anda.',
-            );
-          }
-          return;
-        }
-      }
-
-      final payload = <String, dynamic>{
-        'user_id': user.id,
-        'amount': amount,
-        'type': type,
-        'note': note,
-        'category_id': categoryId,
-        'transaction_date':
-            '${transactionDate.year.toString().padLeft(4, '0')}-'
-                '${transactionDate.month.toString().padLeft(2, '0')}-'
-                '${transactionDate.day.toString().padLeft(2, '0')}',
-      };
-      if (uploadedReceiptUrl != null && uploadedReceiptUrl.isNotEmpty) {
-        payload['receipt_url'] = uploadedReceiptUrl;
-      }
+      final transactionDateText =
+          '${transactionDate.year.toString().padLeft(4, '0')}-'
+          '${transactionDate.month.toString().padLeft(2, '0')}-'
+          '${transactionDate.day.toString().padLeft(2, '0')}';
 
       if (widget.existing == null) {
-        try {
+        if (_isMultiCategory) {
+          final payloads = _multiCategoryItems.map((item) {
+            return <String, dynamic>{
+              'user_id': user.id,
+              'amount': RupiahInputFormatter.parse(item.amountController.text),
+              'type': type,
+              'note': item.noteController.text.trim(),
+              'category_id': item.categoryId,
+              'transaction_date': transactionDateText,
+            };
+          }).toList();
           await supabase
               .from('transactions')
-              .insert(payload)
+              .insert(payloads)
               .timeout(const Duration(seconds: 20));
-        } catch (insertError) {
-          if (uploadedReceiptUrl != null &&
-              insertError.toString().contains('receipt_url')) {
-            payload.remove('receipt_url');
-            payload['note'] = '$note\n[Struk: $uploadedReceiptUrl]'.trim();
-            await supabase
-                .from('transactions')
-                .insert(payload)
-                .timeout(const Duration(seconds: 20));
-          } else {
-            rethrow;
-          }
+        } else {
+          await supabase.from('transactions').insert({
+            'user_id': user.id,
+            'amount': amount,
+            'type': type,
+            'note': note,
+            'category_id': _selectedCategoryId,
+            'transaction_date': transactionDateText,
+          }).timeout(const Duration(seconds: 20));
         }
       } else {
         final transactionId = widget.existing!['id']?.toString();
@@ -352,53 +362,24 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           'amount': amount,
           'type': type,
           'note': note,
-          'category_id': categoryId,
-          'transaction_date': payload['transaction_date'],
+          'category_id': _selectedCategoryId,
+          'transaction_date': transactionDateText,
         };
-        if (uploadedReceiptUrl != null) {
-          updatePayload['receipt_url'] = uploadedReceiptUrl;
-        }
-        try {
-          final updatedRows = await supabase
-              .from('transactions')
-              .update(updatePayload)
-              .eq('id', transactionId)
-              .eq('user_id', user.id)
-              .select()
-              .timeout(const Duration(seconds: 20));
-          if (updatedRows.isEmpty) {
-            if (mounted) {
-              AppNotification.showError(
-                context,
-                'Transaksi tidak ditemukan. Muat ulang daftar.',
-              );
-            }
-            return;
+        final updatedRows = await supabase
+            .from('transactions')
+            .update(updatePayload)
+            .eq('id', transactionId)
+            .eq('user_id', user.id)
+            .select()
+            .timeout(const Duration(seconds: 20));
+        if (updatedRows.isEmpty) {
+          if (mounted) {
+            AppNotification.showError(
+              context,
+              'Transaksi tidak ditemukan. Muat ulang daftar.',
+            );
           }
-        } catch (updateError) {
-          if (uploadedReceiptUrl != null &&
-              updateError.toString().contains('receipt_url')) {
-            updatePayload.remove('receipt_url');
-            updatePayload['note'] = '$note\n[Struk: $uploadedReceiptUrl]'.trim();
-            final updatedRows = await supabase
-                .from('transactions')
-                .update(updatePayload)
-                .eq('id', transactionId)
-                .eq('user_id', user.id)
-                .select()
-                .timeout(const Duration(seconds: 20));
-            if (updatedRows.isEmpty) {
-              if (mounted) {
-                AppNotification.showError(
-                  context,
-                  'Transaksi tidak ditemukan. Muat ulang daftar.',
-                );
-              }
-              return;
-            }
-          } else {
-            rethrow;
-          }
+          return;
         }
       }
 
@@ -825,7 +806,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               size: 18,
               color: Colors.white,
             ),
-            label: const Text('Beli Lisensi PRO'),
+            label: const Text('Beli Lisensi Premium'),
             style: FilledButton.styleFrom(
               backgroundColor: _royalBlue,
               foregroundColor: Colors.white,
@@ -845,7 +826,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     );
   }
 
-  Future<void> _showAddCategorySheet() async {
+  Future<void> _showAddCategorySheet({_MultiCategoryItem? targetItem}) async {
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) {
       AppNotification.showError(context, 'Sesi berakhir. Silakan masuk lagi.');
@@ -1051,7 +1032,17 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                   if (mounted) {
                                     setState(() {
                                       _type = categoryType;
-                                      _selectedCategoryId = newId;
+                                      if (targetItem == null) {
+                                        _selectedCategoryId = newId;
+                                      } else {
+                                        for (final item
+                                            in _multiCategoryItems) {
+                                          if (!identical(item, targetItem)) {
+                                            item.categoryId = null;
+                                          }
+                                        }
+                                        targetItem.categoryId = newId;
+                                      }
                                     });
                                   }
                                 }
@@ -1098,229 +1089,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             ),
           );
         },
-      ),
-    );
-  }
-
-  Future<void> _pickReceiptImage() async {
-    final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) {
-      AppNotification.showError(context, 'Sesi berakhir. Silakan masuk lagi.');
-      return;
-    }
-    final isPremium = user.userMetadata?['is_premium'] == true;
-    if (!isPremium) {
-      final now = DateTime.now();
-      final currentMonthKey =
-          '${now.year}-${now.month.toString().padLeft(2, '0')}';
-      final lastMonthKey = user.userMetadata?['receipt_month']?.toString();
-      final currentCount = lastMonthKey == currentMonthKey
-          ? (user.userMetadata?['receipt_count'] as num?)?.toInt() ?? 0
-          : 0;
-      if (currentCount >= 3) {
-        await _showUpgradeDialog(
-          'Kuota Foto Struk Habis (3/3)',
-          'Kamu telah menggunakan kuota 3x upload foto bukti struk gratis bulan ini. Kuota akan direset otomatis pada awal bulan depan.\n\nIngin menyimpan foto bukti transaksi di cloud tanpa batasan?',
-        );
-        return;
-      }
-    }
-
-    final source = await showModalBottomSheet<ImageSource>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(ResponsiveHelper.sp(context, 18)),
-        ),
-      ),
-      builder: (bottomSheetContext) => SafeArea(
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            vertical: ResponsiveHelper.hp(context, 2),
-            horizontal: ResponsiveHelper.wp(context, 4),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Ambil Foto Bukti Struk',
-                style: TextStyle(
-                  fontSize: ResponsiveHelper.sp(context, 16),
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF202A3B),
-                ),
-              ),
-              SizedBox(height: ResponsiveHelper.hp(context, 2)),
-              ListTile(
-                leading: const Icon(
-                  Icons.camera_alt_rounded,
-                  color: Color(0xFF3B82F6),
-                ),
-                title: const Text('Kamera Foto Langsung'),
-                onTap: () =>
-                    Navigator.pop(bottomSheetContext, ImageSource.camera),
-              ),
-              ListTile(
-                leading: const Icon(
-                  Icons.photo_library_rounded,
-                  color: Color(0xFF3B82F6),
-                ),
-                title: const Text('Pilih dari Galeri HP'),
-                onTap: () =>
-                    Navigator.pop(bottomSheetContext, ImageSource.gallery),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-
-    if (source == null) return;
-    try {
-      final picked = await _picker.pickImage(
-        source: source,
-        maxWidth: 1200,
-        imageQuality: 80,
-      );
-      if (picked != null && mounted) {
-        setState(() {
-          _receiptFile = picked;
-          _receiptUrl = null;
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        AppNotification.showError(
-          context,
-          'Gagal mengambil gambar. Periksa izin kamera / galeri.',
-        );
-      }
-    }
-  }
-
-  void _viewReceiptFullscreen({String? url, String? filePath}) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => Dialog.fullscreen(
-        backgroundColor: Colors.black,
-        child: Stack(
-          children: [
-            Center(
-              child: InteractiveViewer(
-                minScale: 0.5,
-                maxScale: 4.0,
-                child: filePath != null
-                    ? Image.file(File(filePath), fit: BoxFit.contain)
-                    : Image.network(
-                        url!,
-                        fit: BoxFit.contain,
-                        loadingBuilder: (_, child, progress) {
-                          if (progress == null) return child;
-                          return const Center(
-                            child: CircularProgressIndicator(
-                              color: Colors.white,
-                            ),
-                          );
-                        },
-                        errorBuilder: (_, __, ___) => const Center(
-                          child: Text(
-                            'Gagal memuat foto bukti',
-                            style: TextStyle(color: Colors.white),
-                          ),
-                        ),
-                      ),
-              ),
-            ),
-            Positioned(
-              top: MediaQuery.of(dialogContext).padding.top + 8,
-              right: 16,
-              child: IconButton(
-                icon: const Icon(
-                  Icons.close_rounded,
-                  color: Colors.white,
-                  size: 30,
-                ),
-                onPressed: () => Navigator.pop(dialogContext),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildReceiptSection(BuildContext context) {
-    if (_receiptFile != null ||
-        (_receiptUrl != null && _receiptUrl!.isNotEmpty)) {
-      final hasLocal = _receiptFile != null;
-      return InkWell(
-        onTap: () {
-          if (hasLocal) {
-            _viewReceiptFullscreen(filePath: _receiptFile!.path);
-          } else {
-            _viewReceiptFullscreen(url: _receiptUrl);
-          }
-        },
-        borderRadius: BorderRadius.circular(ResponsiveHelper.sp(context, 12)),
-        child: InputDecorator(
-          decoration: InputDecoration(
-            labelText: 'Bukti Struk Terlampir',
-            prefixIcon: const Icon(
-              Icons.receipt_long_rounded,
-              color: Color(0xFF3B82F6),
-            ),
-            suffixIcon: IconButton(
-              icon: const Icon(
-                Icons.delete_outline_rounded,
-                color: Color(0xFFEF4444),
-              ),
-              tooltip: 'Hapus bukti struk',
-              onPressed: () {
-                setState(() {
-                  _receiptFile = null;
-                  _receiptUrl = null;
-                });
-              },
-            ),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  hasLocal
-                      ? '1 Foto struk dipilih (Ketuk untuk pratinjau)'
-                      : 'Struk tersimpan di cloud (Ketuk untuk pratinjau)',
-                  style: TextStyle(
-                    color: const Color(0xFF1E293B),
-                    fontSize: ResponsiveHelper.sp(context, 13),
-                    fontWeight: FontWeight.w500,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return InkWell(
-      onTap: _pickReceiptImage,
-      borderRadius: BorderRadius.circular(ResponsiveHelper.sp(context, 12)),
-      child: InputDecorator(
-        decoration: const InputDecoration(
-          labelText: 'Bukti Struk (Opsional)',
-          prefixIcon: Icon(Icons.receipt_long_outlined),
-          suffixIcon: Icon(Icons.add_a_photo_outlined),
-        ),
-        child: Text(
-          'Ketuk untuk lampirkan struk / foto',
-          style: TextStyle(
-            color: const Color(0xFF647084),
-            fontSize: ResponsiveHelper.sp(context, 13),
-          ),
-        ),
       ),
     );
   }
@@ -1488,6 +1256,308 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     );
   }
 
+  Widget _buildMultiCategoryToggle(BuildContext context) {
+    return Container(
+      margin: EdgeInsets.only(bottom: ResponsiveHelper.hp(context, 2)),
+      padding: EdgeInsets.symmetric(
+        horizontal: ResponsiveHelper.wp(context, 3.5),
+        vertical: ResponsiveHelper.hp(context, 0.5),
+      ),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(ResponsiveHelper.sp(context, 14)),
+        border: Border.all(color: const Color(0xFFBFDBFE)),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.shopping_basket_rounded,
+            color: _royalBlue,
+            size: ResponsiveHelper.sp(context, 22),
+          ),
+          SizedBox(width: ResponsiveHelper.wp(context, 2.5)),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Mode Multi-Kategori',
+                  style: TextStyle(
+                    color: const Color(0xFF1E293B),
+                    fontSize: ResponsiveHelper.sp(context, 13),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(height: ResponsiveHelper.hp(context, 0.3)),
+                Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: ResponsiveHelper.wp(context, 1.8),
+                    vertical: ResponsiveHelper.hp(context, 0.2),
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF7E6),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '👑 Premium',
+                    style: TextStyle(
+                      color: const Color(0xFFB45309),
+                      fontSize: ResponsiveHelper.sp(context, 10),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Switch.adaptive(
+            value: _isMultiCategory,
+            activeThumbColor: _royalBlue,
+            onChanged: _isSaving ? null : _setMultiCategoryMode,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMultiCategoryItems(BuildContext context) {
+    final categories = filterCategoriesByType(_categories, _type);
+    final currentUserId =
+        Supabase.instance.client.auth.currentUser?.id;
+    var total = 0;
+    for (final item in _multiCategoryItems) {
+      total += RupiahInputFormatter.parse(item.amountController.text) ?? 0;
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: ResponsiveHelper.wp(context, 4),
+            vertical: ResponsiveHelper.hp(context, 1.7),
+          ),
+          decoration: BoxDecoration(
+            color: const Color(0xFFEFF6FF),
+            borderRadius: BorderRadius.circular(ResponsiveHelper.sp(context, 14)),
+            border: Border.all(color: const Color(0xFFBFDBFE)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.calculate_rounded, color: Color(0xFF1E3A8A)),
+              SizedBox(width: ResponsiveHelper.wp(context, 2.5)),
+              Expanded(
+                child: Text(
+                  'Total Nominal Belanja',
+                  style: TextStyle(
+                    color: const Color(0xFF1E3A8A),
+                    fontSize: ResponsiveHelper.sp(context, 13),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Text(
+                'Rp ${_formatAmount(total)}',
+                style: TextStyle(
+                  color: const Color(0xFF1E3A8A),
+                  fontSize: ResponsiveHelper.sp(context, 16),
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(height: ResponsiveHelper.hp(context, 1.5)),
+        for (var index = 0; index < _multiCategoryItems.length; index++)
+          _buildMultiCategoryItem(
+            context,
+            _multiCategoryItems[index],
+            index,
+            categories,
+            currentUserId,
+          ),
+        OutlinedButton.icon(
+          onPressed: _isSaving
+              ? null
+              : () {
+                  setState(_addMultiCategoryItem);
+                },
+          icon: const Icon(Icons.add_rounded),
+          label: const Text('+ Tambah Kategori / Item'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: _royalBlue,
+            side: const BorderSide(color: Color(0xFF93C5FD)),
+            padding: EdgeInsets.symmetric(
+              vertical: ResponsiveHelper.hp(context, 1.5),
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(
+                ResponsiveHelper.sp(context, 12),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMultiCategoryItem(
+    BuildContext context,
+    _MultiCategoryItem item,
+    int index,
+    List<Map<String, dynamic>> categories,
+    String? currentUserId,
+  ) {
+    return Container(
+      margin: EdgeInsets.only(bottom: ResponsiveHelper.hp(context, 1.5)),
+      padding: EdgeInsets.all(ResponsiveHelper.wp(context, 3.5)),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(ResponsiveHelper.sp(context, 14)),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Item ${index + 1}',
+                  style: TextStyle(
+                    color: const Color(0xFF1E3A8A),
+                    fontSize: ResponsiveHelper.sp(context, 13),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (_multiCategoryItems.length > 1)
+                IconButton(
+                  onPressed: _isSaving
+                      ? null
+                      : () => _removeMultiCategoryItem(item),
+                  tooltip: 'Hapus item',
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(
+                    minWidth: 36,
+                    minHeight: 36,
+                  ),
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: Color(0xFFDC4654),
+                    size: 20,
+                  ),
+                ),
+            ],
+          ),
+          SizedBox(height: ResponsiveHelper.hp(context, 0.8)),
+          TextFormField(
+            controller: item.amountController,
+            keyboardType: TextInputType.number,
+            inputFormatters: const [RupiahInputFormatter()],
+            validator: _validateAmount,
+            decoration: const InputDecoration(
+              labelText: 'Nominal item',
+              prefixIcon: Icon(Icons.payments_outlined),
+              prefixText: 'Rp ',
+            ),
+          ),
+          SizedBox(height: ResponsiveHelper.hp(context, 1.5)),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  key: ValueKey('$_type-${item.hashCode}-${item.categoryId}'),
+                  initialValue: item.categoryId,
+                  isExpanded: true,
+                  validator: (value) => value == null || value.isEmpty
+                      ? 'Kategori wajib dipilih'
+                      : null,
+                  decoration: const InputDecoration(
+                    labelText: 'Kategori',
+                    prefixIcon: Icon(Icons.grid_view_rounded),
+                  ),
+                  items: categories.isEmpty
+                      ? [
+                          const DropdownMenuItem<String>(
+                            value: null,
+                            enabled: false,
+                            child: Text('Belum ada kategori untuk jenis ini'),
+                          ),
+                        ]
+                      : categories.map((category) {
+                          final isCustom = category['user_id'] != null &&
+                              category['user_id'].toString() == currentUserId;
+                          final name = category['name']?.toString() ?? '';
+                          return DropdownMenuItem<String>(
+                            value: category['id']?.toString(),
+                            child: Row(
+                              children: [
+                                CategoryIcon(
+                                  category: name,
+                                  iconName: isCustom
+                                      ? category['icon']?.toString()
+                                      : null,
+                                  size: ResponsiveHelper.sp(context, 20),
+                                ),
+                                SizedBox(
+                                  width: ResponsiveHelper.wp(context, 2.5),
+                                ),
+                                Expanded(
+                                  child: Text(
+                                    name,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                  onChanged: _isSaving
+                      ? null
+                      : (categoryId) {
+                          setState(() => item.categoryId = categoryId);
+                        },
+                ),
+              ),
+              SizedBox(width: ResponsiveHelper.wp(context, 1.5)),
+              IconButton.filledTonal(
+                onPressed: _isSaving
+                    ? null
+                    : () => _showAddCategorySheet(targetItem: item),
+                tooltip: 'Tambah Kategori Baru',
+                icon: const Icon(Icons.add_rounded),
+                style: IconButton.styleFrom(
+                  backgroundColor: const Color(0xFFEFF6FF),
+                  foregroundColor: _royalBlue,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(
+                      ResponsiveHelper.sp(context, 12),
+                    ),
+                    side: const BorderSide(color: Color(0xFFBFDBFE)),
+                  ),
+                  padding: EdgeInsets.all(ResponsiveHelper.wp(context, 3.2)),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: ResponsiveHelper.hp(context, 1.5)),
+          TextFormField(
+            controller: item.noteController,
+            textCapitalization: TextCapitalization.sentences,
+            maxLength: 80,
+            maxLines: 1,
+            decoration: const InputDecoration(
+              labelText: 'Catatan / Keterangan singkat (opsional)',
+              prefixIcon: Icon(Icons.notes_rounded),
+              counterText: '',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final dateLabel = DateFormatter.formatLong(_transactionDate);
@@ -1524,6 +1594,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (widget.existing == null) _buildMultiCategoryToggle(context),
                 SegmentedButton<String>(
                   segments: const [
                     ButtonSegment(
@@ -1574,38 +1645,46 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     setState(() {
                       _type = selection.first;
                       _selectedCategoryId = null;
+                      for (final item in _multiCategoryItems) {
+                        item.categoryId = null;
+                      }
                     });
                   },
                 ),
                 SizedBox(height: ResponsiveHelper.hp(context, 2.5)),
-                TextFormField(
-                  controller: _amountController,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: const [RupiahInputFormatter()],
-                  validator: _validateAmount,
-                  decoration: const InputDecoration(
-                    labelText: 'Nominal',
-                    prefixIcon: Icon(Icons.payments_outlined),
-                    prefixText: 'Rp ',
+                if (_isMultiCategory) ...[
+                  _buildMultiCategoryItems(context),
+                ] else ...[
+                  TextFormField(
+                    controller: _amountController,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: const [RupiahInputFormatter()],
+                    validator: _validateAmount,
+                    decoration: const InputDecoration(
+                      labelText: 'Nominal',
+                      prefixIcon: Icon(Icons.payments_outlined),
+                      prefixText: 'Rp ',
+                    ),
                   ),
-                ),
-                SizedBox(height: ResponsiveHelper.hp(context, 2)),
-                TextFormField(
-                  controller: _descriptionController,
-                  textCapitalization: TextCapitalization.sentences,
-                  maxLines: 3,
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Keterangan tidak boleh kosong'
-                      : null,
-                  decoration: const InputDecoration(
-                    labelText: 'Keterangan / Catatan',
-                    prefixIcon: Icon(Icons.notes),
-                    alignLabelWithHint: true,
+                  SizedBox(height: ResponsiveHelper.hp(context, 2)),
+                  TextFormField(
+                    controller: _descriptionController,
+                    textCapitalization: TextCapitalization.sentences,
+                    maxLines: 3,
+                    validator: (value) =>
+                        value == null || value.trim().isEmpty
+                            ? 'Keterangan tidak boleh kosong'
+                            : null,
+                    decoration: const InputDecoration(
+                      labelText: 'Keterangan / Catatan',
+                      prefixIcon: Icon(Icons.notes),
+                      alignLabelWithHint: true,
+                    ),
                   ),
-                ),
-                SizedBox(height: ResponsiveHelper.hp(context, 2)),
-                _categoryField(context),
-                SizedBox(height: ResponsiveHelper.hp(context, 2)),
+                  SizedBox(height: ResponsiveHelper.hp(context, 2)),
+                  _categoryField(context),
+                  SizedBox(height: ResponsiveHelper.hp(context, 2)),
+                ],
                 InkWell(
                   onTap: _selectDate,
                   borderRadius:
@@ -1620,8 +1699,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   ),
                 ),
                 SizedBox(height: ResponsiveHelper.hp(context, 2)),
-                _buildReceiptSection(context),
-                SizedBox(height: ResponsiveHelper.hp(context, 3)),
+                SizedBox(height: ResponsiveHelper.hp(context, 1)),
                 Semantics(
                   button: true,
                   enabled: canSave,

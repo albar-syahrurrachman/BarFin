@@ -28,7 +28,6 @@ class ExcelService {
       'Kategori',
       'Nominal (Rp)',
       'Catatan',
-      'Bukti Struk',
     ];
     final maxCharacters = headers.map((header) => header.length).toList();
 
@@ -65,35 +64,30 @@ class ExcelService {
       final categoryName =
           transaction['categories']?['name']?.toString() ?? 'Lainnya';
       final note = transaction['note']?.toString() ?? '';
-      final receiptUrl = transaction['receipt_url']?.toString() ?? '';
-      final receiptStatus = receiptUrl.isNotEmpty ? 'Ada (Tersimpan)' : '-';
-      includeRow([dateText, typeText, categoryName, amount.toString(), note, receiptStatus]);
+      includeRow([dateText, typeText, categoryName, amount.toString(), note]);
       sheet.appendRow([
         TextCellValue(dateText),
         TextCellValue(typeText),
         TextCellValue(categoryName),
         IntCellValue(amount),
         TextCellValue(note),
-        TextCellValue(receiptStatus),
       ]);
     }
 
-    includeRow(['Total Pemasukan', '', '', totalIncome.toString(), '', '']);
+    includeRow(['Total Pemasukan', '', '', totalIncome.toString(), '']);
     sheet.appendRow([
       TextCellValue('Total Pemasukan'),
       TextCellValue(''),
       TextCellValue(''),
       IntCellValue(totalIncome),
       TextCellValue(''),
-      TextCellValue(''),
     ]);
-    includeRow(['Total Pengeluaran', '', '', totalExpenses.toString(), '', '']);
+    includeRow(['Total Pengeluaran', '', '', totalExpenses.toString(), '']);
     sheet.appendRow([
       TextCellValue('Total Pengeluaran'),
       TextCellValue(''),
       TextCellValue(''),
       IntCellValue(totalExpenses),
-      TextCellValue(''),
       TextCellValue(''),
     ]);
     includeRow([
@@ -102,7 +96,6 @@ class ExcelService {
       '',
       (totalIncome - totalExpenses).toString(),
       '',
-      '',
     ]);
     sheet.appendRow([
       TextCellValue('Selisih'),
@@ -110,10 +103,9 @@ class ExcelService {
       TextCellValue(''),
       IntCellValue(totalIncome - totalExpenses),
       TextCellValue(''),
-      TextCellValue(''),
     ]);
 
-    const minWidths = [18.0, 14.0, 16.0, 16.0, 20.0, 16.0];
+    const minWidths = [18.0, 14.0, 16.0, 16.0, 20.0];
     for (var column = 0; column < minWidths.length; column++) {
       sheet.setColumnWidth(
         column,
@@ -130,7 +122,8 @@ class ExcelService {
     final String filePeriodSuffix;
     if (customPeriodTitle != null && customPeriodTitle.isNotEmpty) {
       periodLabel = customPeriodTitle;
-      filePeriodSuffix = customPeriodTitle.replaceAll(RegExp(r'[^a-zA-Z0-9]+'), '_');
+      filePeriodSuffix =
+          customPeriodTitle.replaceAll(RegExp(r'[^a-zA-Z0-9]+'), '_');
     } else {
       periodLabel = DateFormatter.formatMonthYear(month);
       filePeriodSuffix = periodLabel.replaceAll(' ', '_');

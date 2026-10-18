@@ -312,7 +312,7 @@ class _HomeScreenState extends State<HomeScreen> {
               size: 18,
               color: Colors.white,
             ),
-            label: const Text('Beli Lisensi PRO'),
+            label: const Text('Beli Lisensi Premium'),
             style: FilledButton.styleFrom(
               backgroundColor: _royalBlue,
               foregroundColor: Colors.white,
@@ -538,54 +538,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _viewReceiptFullscreen(BuildContext context,
-      {required String receiptUrl}) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => Dialog.fullscreen(
-        backgroundColor: Colors.black,
-        child: Stack(
-          children: [
-            Center(
-              child: InteractiveViewer(
-                minScale: 0.5,
-                maxScale: 4.0,
-                child: Image.network(
-                  receiptUrl,
-                  fit: BoxFit.contain,
-                  loadingBuilder: (_, child, progress) {
-                    if (progress == null) return child;
-                    return const Center(
-                      child: CircularProgressIndicator(color: Colors.white),
-                    );
-                  },
-                  errorBuilder: (_, __, ___) => const Center(
-                    child: Text(
-                      'Gagal memuat foto bukti struk',
-                      style: TextStyle(color: Colors.white),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: MediaQuery.of(dialogContext).padding.top + 8,
-              right: 16,
-              child: IconButton(
-                icon: const Icon(
-                  Icons.close_rounded,
-                  color: Colors.white,
-                  size: 30,
-                ),
-                onPressed: () => Navigator.pop(dialogContext),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Future<void> _openDateRangeFilter() async {
     final user = _supabase.auth.currentUser;
     final isPremium = user?.userMetadata?['is_premium'] == true;
@@ -630,7 +582,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           content: Text(
-            'Filter Rentang Tanggal Khusus (Custom Date Range) adalah fitur eksklusif BarFin PRO untuk menganalisis pengeluaran & pemasukan pada periode tanggal bebas (misal: mingguan, liburan, atau proyek khusus).\n\nUpgrade ke BarFin PRO untuk membuka fitur ini selamanya!',
+            'Filter Rentang Tanggal Khusus (Custom Date Range) adalah fitur eksklusif BarFin Premium untuk menganalisis pengeluaran & pemasukan pada periode tanggal bebas (misal: mingguan, liburan, atau proyek khusus).\n\nUpgrade ke BarFin Premium untuk membuka fitur ini selamanya!',
             style: TextStyle(
               color: const Color(0xFF788397),
               fontSize: ResponsiveHelper.sp(dialogContext, 14),
@@ -667,7 +619,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 size: 18,
                 color: Colors.white,
               ),
-              label: const Text('Beli Lisensi PRO'),
+              label: const Text('Beli Lisensi Premium'),
               style: FilledButton.styleFrom(
                 backgroundColor: _royalBlue,
                 foregroundColor: Colors.white,
@@ -785,7 +737,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'Rentang Tanggal Khusus (PRO)',
+                      'Rentang Tanggal Khusus (Premium)',
                       style: TextStyle(
                         color: const Color(0xFF1E40AF),
                         fontSize: ResponsiveHelper.sp(context, 11),
@@ -889,7 +841,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             IconButton(
-              tooltip: 'Filter rentang tanggal (PRO)',
+              tooltip: 'Filter rentang tanggal (Premium)',
               onPressed: _openDateRangeFilter,
               padding: EdgeInsets.all(ResponsiveHelper.wp(context, 2)),
               iconSize: ResponsiveHelper.sp(context, 20),
@@ -1165,21 +1117,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ? CategoryIcon.colorForKey(iconName)
         : _categoryColor(category);
 
-    final rawReceiptUrl = transaction['receipt_url']?.toString();
     final note = transaction['note']?.toString() ?? '';
-    final String? effectiveReceiptUrl;
-    if (rawReceiptUrl != null && rawReceiptUrl.trim().isNotEmpty) {
-      effectiveReceiptUrl = rawReceiptUrl.trim();
-    } else if (note.contains('[Struk: http')) {
-      final match =
-          RegExp(r'\[Struk:\s*(https?://[^\s\]]+)\]').firstMatch(note);
-      effectiveReceiptUrl = match?.group(1);
-    } else {
-      effectiveReceiptUrl = null;
-    }
-    final displayNote = note
-        .replaceAll(RegExp(r'\s*\[Struk:\s*https?://[^\s\]]+\]'), '')
-        .trim();
 
     return Material(
       color: Colors.transparent,
@@ -1233,7 +1171,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        displayNote.isNotEmpty ? displayNote : 'Tanpa Catatan',
+                        note.isNotEmpty ? note : 'Tanpa Catatan',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -1257,50 +1195,6 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ),
                           ),
-                          if (effectiveReceiptUrl != null) ...[
-                            SizedBox(width: ResponsiveHelper.wp(context, 2)),
-                            GestureDetector(
-                              onTap: () => _viewReceiptFullscreen(
-                                context,
-                                receiptUrl: effectiveReceiptUrl!,
-                              ),
-                              child: Container(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: ResponsiveHelper.wp(context, 1.8),
-                                  vertical: ResponsiveHelper.hp(context, 0.2),
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFEFF6FF),
-                                  borderRadius: BorderRadius.circular(4),
-                                  border: Border.all(
-                                    color: const Color(0xFFBFDBFE),
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.receipt_long_rounded,
-                                      size: ResponsiveHelper.sp(context, 11),
-                                      color: const Color(0xFF2563EB),
-                                    ),
-                                    SizedBox(
-                                      width: ResponsiveHelper.wp(context, 0.8),
-                                    ),
-                                    Text(
-                                      'Struk',
-                                      style: TextStyle(
-                                        fontSize:
-                                            ResponsiveHelper.sp(context, 10),
-                                        fontWeight: FontWeight.w600,
-                                        color: const Color(0xFF2563EB),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
                         ],
                       ),
                     ],
@@ -2412,7 +2306,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         ),
                                       ),
                                       child: Text(
-                                        '👑 PRO',
+                                        '👑 Premium',
                                         style: TextStyle(
                                           color: const Color(0xFFB45309),
                                           fontSize: ResponsiveHelper.sp(
@@ -2552,7 +2446,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                   Text(
                                     isPremium
-                                        ? 'Status Akun: PRO Member Aktif'
+                                        ? 'Status Akun: Premium Member Aktif'
                                         : 'Buka semua fitur eksklusif selamanya',
                                     style: TextStyle(
                                       color:
