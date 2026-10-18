@@ -329,17 +329,30 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div className="relative mx-auto flex min-h-[475px] w-full max-w-[520px] items-center justify-center">
-            <div className="absolute h-[360px] w-[360px] rounded-full bg-blue-500/20 blur-3xl" />
-            <div className="absolute right-4 top-10 h-24 w-24 rounded-full border border-blue-200/10" />
-            <div className="absolute bottom-6 left-6 h-14 w-14 rounded-full border border-blue-200/10" />
-            <div className="relative z-10 w-[280px] rounded-[2.65rem] border-[7px] border-slate-800 bg-slate-950 p-1.5 shadow-2xl shadow-blue-950/60 ring-1 ring-white/20 transition duration-500 hover:-translate-y-2">
-              <div className="overflow-hidden rounded-[2.1rem] bg-[#F8FAFC] text-slate-900 select-none">
+          <div className="relative mx-auto flex min-h-[500px] w-full max-w-[540px] items-center justify-center py-6">
+            {/* Background Ambient Glows */}
+            <div className="absolute h-[380px] w-[380px] rounded-full bg-blue-500/25 blur-3xl" />
+            <div className="absolute right-2 top-8 h-28 w-28 rounded-full border border-blue-400/10" />
+            <div className="absolute bottom-4 left-4 h-16 w-16 rounded-full border border-blue-400/10" />
+
+            {/* Smartphone Device Container */}
+            <div className="relative z-10 w-[306px] rounded-[2.85rem] border-[8px] border-slate-900 bg-slate-950 p-1.5 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.7),0_0_50px_rgba(37,99,235,0.25)] ring-1 ring-white/20 transition duration-500 hover:-translate-y-2">
+              {/* Hardware Side Buttons */}
+              <div className="absolute -left-[11px] top-24 h-9 w-[3px] rounded-l-sm bg-slate-700" />
+              <div className="absolute -left-[11px] top-36 h-9 w-[3px] rounded-l-sm bg-slate-700" />
+              <div className="absolute -right-[11px] top-28 h-12 w-[3px] rounded-r-sm bg-slate-700" />
+
+              {/* Screen Glass Reflection Overlay */}
+              <div className="pointer-events-none absolute inset-1.5 z-30 rounded-[2.2rem] bg-gradient-to-tr from-transparent via-white/[0.03] to-white/[0.08]" />
+
+              <div className="relative overflow-hidden rounded-[2.25rem] bg-[#F8FAFC] text-slate-900 select-none">
                 {/* Header with blue gradient */}
-                <div className="rounded-b-[2rem] bg-gradient-to-b from-[#2563EB] to-[#3B82F6] px-3.5 pt-2 pb-4 text-white">
+                <div className="rounded-b-[2rem] bg-gradient-to-b from-[#2563EB] to-[#3B82F6] px-4 pt-2.5 pb-4 text-white">
                   {/* Status Bar */}
                   <div className="flex items-center justify-between px-1 text-[10px] font-medium text-white/90">
                     <span>03.39</span>
+                    {/* Front Camera Punch-hole */}
+                    <div className="h-2 w-2 rounded-full bg-slate-950/80 ring-1 ring-white/20" />
                     <div className="flex items-center gap-1.5 text-[10px]">
                       <Wifi size={11} strokeWidth={2.5} />
                       <span className="text-[9px] font-bold">83%</span>
@@ -348,8 +361,8 @@ export default function LandingPage() {
 
                   {/* App Bar / Greeting */}
                   <div className="mt-2.5 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/20 backdrop-blur-xs">
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/20 shadow-xs backdrop-blur-xs">
                         <Wallet size={16} className="text-white" />
                       </div>
                       <div>
@@ -358,10 +371,10 @@ export default function LandingPage() {
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-white/20 backdrop-blur-xs">
+                      <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-white/20 shadow-xs backdrop-blur-xs">
                         <Bell size={12} className="text-white" />
                       </div>
-                      <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-white/20 backdrop-blur-xs">
+                      <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-white/20 shadow-xs backdrop-blur-xs">
                         <Download size={12} className="text-white" />
                       </div>
                     </div>
@@ -370,7 +383,7 @@ export default function LandingPage() {
                   {/* Balance Card */}
                   <div className="mt-3.5 rounded-2xl bg-white p-3.5 shadow-md shadow-blue-950/15 text-slate-800">
                     <p className="text-[10px] font-medium text-slate-400">Total Saldo</p>
-                    <p className="mt-0.5 text-[20px] font-extrabold tracking-tight text-slate-900">Rp 1.135.000</p>
+                    <p className="mt-0.5 text-[21px] font-extrabold tracking-tight text-slate-900">Rp 1.135.000</p>
                     <div className="my-2.5 h-px bg-slate-100" />
                     <div className="grid grid-cols-2 divide-x divide-slate-100">
                       <div>
@@ -459,7 +472,7 @@ export default function LandingPage() {
 
                   {/* FAB Button */}
                   <div className="mt-2.5 flex justify-end">
-                    <div className="inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-3 py-1.5 text-[10px] font-semibold text-white shadow-md shadow-blue-500/25">
+                    <div className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 px-3 py-1.5 text-[10px] font-semibold text-white shadow-md shadow-blue-500/30">
                       <Plus size={12} strokeWidth={2.5} />
                       Tambah Transaksi
                     </div>
@@ -485,11 +498,19 @@ export default function LandingPage() {
                 </div>
               </div>
             </div>
-            <div className="absolute left-0 top-[105px] z-20 flex animate-[barfin-float_5s_ease-in-out_infinite] items-center gap-2 rounded-2xl border border-white/60 bg-white/95 px-4 py-2.5 text-xs font-bold text-slate-800 shadow-xl shadow-blue-950/15 backdrop-blur sm:left-[-18px]">
-              <Layers size={14} className="text-[#1E3A8A]" /> Mode Multi-Kategori
+
+            {/* Floating Badges (Offset outside the phone frame so they frame it without blocking contents) */}
+            <div className="absolute -left-2 top-14 z-20 hidden animate-[barfin-float_5s_ease-in-out_infinite] items-center gap-2 rounded-2xl border border-white/60 bg-white/95 px-3.5 py-2.5 text-xs font-bold text-slate-800 shadow-xl shadow-blue-950/20 backdrop-blur sm:flex sm:-left-8">
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-blue-50 text-[#1E3A8A]">
+                <Layers size={13} />
+              </span>
+              Mode Multi-Kategori
             </div>
-            <div className="absolute bottom-[80px] right-0 z-20 flex animate-[barfin-float_6s_ease-in-out_infinite] items-center gap-2 rounded-2xl border border-white/60 bg-white/95 px-4 py-2.5 text-xs font-bold text-slate-800 shadow-xl shadow-blue-950/15 backdrop-blur sm:right-[-18px]">
-              <BadgeCheck size={14} className="text-emerald-600" /> Member Premium Aktif
+            <div className="absolute -right-2 bottom-4 z-20 hidden animate-[barfin-float_6s_ease-in-out_infinite] items-center gap-2 rounded-2xl border border-white/60 bg-white/95 px-3.5 py-2.5 text-xs font-bold text-slate-800 shadow-xl shadow-blue-950/20 backdrop-blur sm:flex sm:-right-8">
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                <BadgeCheck size={14} />
+              </span>
+              Member Premium Aktif
             </div>
           </div>
         </div>
