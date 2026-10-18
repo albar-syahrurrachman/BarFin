@@ -74,7 +74,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
                     bottom: ResponsiveHelper.hp(context, 1),
                   ),
                   child: Text(
-                    '© 2026 BarFin • Created by Albar Syahrurrachman',
+                    '© 2026 BarFin by Albar Syahrurrachman. All rights reserved.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: const Color(0xFF94A3B8),

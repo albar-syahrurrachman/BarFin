@@ -1406,7 +1406,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ResponsiveHelper.hp(context, 2.5),
       ),
       child: Text(
-        '© 2026 BarFin • Created by Albar Syahrurrachman',
+        '© 2026 BarFin by Albar Syahrurrachman. All rights reserved.',
         textAlign: TextAlign.center,
         style: TextStyle(
           color: const Color(0xFF94A3B8),
@@ -2850,7 +2850,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           context,
                           icon: Icons.gavel_rounded,
                           color: _electricIndigo,
-                          title: 'Syarat & Hak Cipta',
+                          title: 'Syarat & Ketentuan',
                           subtitle: 'Ketentuan penggunaan lisensi',
                           onTap: () {
                             Navigator.of(context).push(

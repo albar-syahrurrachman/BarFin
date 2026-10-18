@@ -40,7 +40,7 @@ class TermsLicenseScreen extends StatelessWidget {
         backgroundColor: const Color(0xFF3B82F6),
         foregroundColor: Colors.white,
         title: Text(
-          'Syarat & Ketentuan Lisensi',
+          'Syarat & Ketentuan',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
@@ -77,7 +77,7 @@ class TermsLicenseScreen extends StatelessWidget {
                     bottom: ResponsiveHelper.hp(context, 1),
                   ),
                   child: Text(
-                    '© 2026 BarFin • Created by Albar Syahrurrachman',
+                    '© 2026 BarFin by Albar Syahrurrachman. All rights reserved.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: const Color(0xFF94A3B8),

@@ -152,7 +152,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                                 ),
                           SizedBox(height: ResponsiveHelper.hp(context, 3)),
                           Text(
-                            '© 2026 BarFin • Created by Albar Syahrurrachman',
+                            '© 2026 BarFin by Albar Syahrurrachman. All rights reserved.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: Colors.grey.shade600,

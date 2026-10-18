@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../helpers/app_version_helper.dart';
 import '../helpers/responsive_helper.dart';
@@ -67,7 +68,7 @@ class AboutScreen extends StatelessWidget {
                 _buildDeveloperCard(context),
                 SizedBox(height: ResponsiveHelper.hp(context, 2)),
                 Text(
-                  '© 2026 BarFin • Created by Albar Syahrurrachman',
+                  '© 2026 BarFin by Albar Syahrurrachman. All rights reserved.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: const Color(0xFF94A3B8),
@@ -245,11 +246,85 @@ class AboutScreen extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
+                SizedBox(height: ResponsiveHelper.hp(context, 0.8)),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 2,
+                  children: [
+                    _contactChip(
+                      context,
+                      icon: Icons.chat_rounded,
+                      label: 'WhatsApp',
+                      color: const Color(0xFF16A34A),
+                      url:
+                          'https://wa.me/6281990608817?text=Halo%20Albar%2C%20saya%20pengguna%20BarFin.',
+                    ),
+                    _contactChip(
+                      context,
+                      icon: Icons.email_rounded,
+                      label: 'Email',
+                      color: _royalBlue,
+                      url:
+                          'mailto:albars2020@gmail.com?subject=Tanya%20Pengembang%20BarFin',
+                    ),
+                    _contactChip(
+                      context,
+                      icon: Icons.camera_alt_rounded,
+                      label: 'Instagram',
+                      color: const Color(0xFFDB2777),
+                      url: 'https://www.instagram.com/with.abey',
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _contactChip(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required Color color,
+    required String url,
+  }) {
+    return ActionChip(
+      onPressed: () => _launchContact(context, url),
+      avatar: Icon(icon, size: 14, color: color),
+      label: Text(label),
+      labelStyle: TextStyle(
+        color: _ink,
+        fontSize: ResponsiveHelper.sp(context, 10),
+        fontWeight: FontWeight.w600,
+      ),
+      backgroundColor: const Color(0xFFF8FAFC),
+      side: const BorderSide(color: Color(0xFFE8EDF5)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+  }
+
+  Future<void> _launchContact(BuildContext context, String url) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final launched = await launchUrl(
+        Uri.parse(url),
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched) _showContactLaunchError(messenger);
+    } on Exception {
+      _showContactLaunchError(messenger);
+    }
+  }
+
+  void _showContactLaunchError(ScaffoldMessengerState messenger) {
+    if (!messenger.mounted) return;
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Tidak dapat membuka tautan kontak.')),
     );
   }
 

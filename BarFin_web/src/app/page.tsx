@@ -20,7 +20,6 @@ import {
   Layers,
   Mail,
   Menu,
-  PieChart,
   Plus,
   Receipt,
   ShieldCheck,
@@ -642,7 +641,16 @@ export default function LandingPage() {
               </div>
               <p className="mt-2 text-sm font-semibold text-slate-600">Sekali bayar, lisensi seumur hidup</p>
               <ul className="mt-6 space-y-3.5 text-sm text-slate-700">
-                {['Semua fitur pencatatan paket Gratis', 'Transaksi multi-kategori dalam satu struk', 'Kustomisasi kategori tanpa batas', 'Filter transaksi dengan rentang tanggal bebas', 'Ekspor laporan Excel tanpa batas'].map((item) => (
+                {[
+                  'Semua fitur pencatatan paket Gratis',
+                  'Badge Eksklusif Premium di profil kamu',
+                  'Ekspor laporan keuangan Excel (.xlsx) tanpa batas',
+                  'Kustomisasi kategori transaksi tanpa batasan',
+                  'Filter rentang tanggal transaksi bebas (Custom Date Range)',
+                  'Catat transaksi Multi-Kategori sekaligus (Split belanja)',
+                  'Sinkronisasi cloud database Supabase prioritas tinggi',
+                  'Layanan Customer Service VIP langsung via WhatsApp',
+                ].map((item) => (
                   <li key={item} className="flex gap-3"><Check size={18} className="shrink-0 text-blue-700" />{item}</li>
                 ))}
               </ul>
@@ -680,6 +688,36 @@ export default function LandingPage() {
         </div>
       </section>
 
+      <section className="bg-[#F8FAFF] px-5 pb-20 sm:px-8 lg:pb-24">
+        <div className="mx-auto max-w-7xl rounded-3xl bg-gradient-to-br from-[#102454] via-[#0B1D45] to-[#071638] px-6 py-12 text-center shadow-[0_24px_70px_-32px_rgba(7,22,56,0.7)] sm:px-12 sm:py-16">
+          <h2 className="mx-auto max-w-3xl text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+            Mulai Kelola Finansial Anda Lebih Cerdas Hari Ini
+          </h2>
+          <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-blue-100/80 sm:text-base">
+            Unduh BarFin gratis sekarang dan nikmati pencatatan keuangan harian yang rapi, aman, dan tanpa ribet.
+          </p>
+          <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+            <DownloadLink
+              href={apkUrl}
+              version={version}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-6 py-3.5 text-sm font-bold text-[#102454] shadow-lg transition hover:-translate-y-0.5 hover:bg-blue-50"
+            >
+              <span>Unduh BarFin APK</span>
+              <Download size={17} aria-hidden="true" />
+            </DownloadLink>
+            <a
+              href={WHATSAPP_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-6 py-3.5 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-white/15"
+            >
+              <WhatsAppIcon className="h-[17px] w-[17px]" />
+              Konsultasi via WhatsApp
+            </a>
+          </div>
+        </div>
+      </section>
+
       <footer className="border-t border-blue-500/15 bg-[#071638] px-5 py-12 text-blue-100/75 sm:px-8">
         <div className="mx-auto flex max-w-7xl flex-col gap-10 md:flex-row md:items-start md:justify-between">
           <div className="max-w-md">
@@ -700,7 +738,7 @@ export default function LandingPage() {
               Aplikasi pencatatan keuangan modern untuk membantu Anda mengelola arus kas harian, multi-kategori belanja, dan evaluasi anggaran finansial secara terstruktur.
             </p>
             <p className="mt-5 text-xs font-semibold text-blue-200">
-              © 2026 BarFin • Created by Albar Syahrurrachman
+              © 2026 BarFin by Albar Syahrurrachman. All rights reserved.
             </p>
           </div>
 

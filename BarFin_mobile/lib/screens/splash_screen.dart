@@ -151,7 +151,7 @@ class SplashScreen extends StatelessWidget {
                                 height: ResponsiveHelper.hp(context, 1.5),
                               ),
                               Text(
-                                '© 2026 BarFin • Created by Albar Syahrurrachman',
+                                '© 2026 BarFin by Albar Syahrurrachman. All rights reserved.',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   color: Colors.white.withValues(alpha: 0.76),
