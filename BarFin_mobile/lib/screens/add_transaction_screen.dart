@@ -127,12 +127,28 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       _categoryLoadError = null;
     });
     try {
+      String? currentUserId;
+      try {
+        currentUserId = Supabase.instance.client.auth.currentUser?.id;
+      } catch (_) {
+        currentUserId = null;
+      }
+
       dynamic response;
       try {
-        response = await Supabase.instance.client
-            .from('categories')
-            .select('id, name, type, icon, user_id')
-            .order('name');
+        if (currentUserId != null) {
+          response = await Supabase.instance.client
+              .from('categories')
+              .select('id, name, type, icon, user_id')
+              .or('user_id.is.null,user_id.eq.$currentUserId')
+              .order('name');
+        } else {
+          response = await Supabase.instance.client
+              .from('categories')
+              .select('id, name, type, icon, user_id')
+              .filter('user_id', 'is', null)
+              .order('name');
+        }
       } catch (_) {
         response = await Supabase.instance.client
             .from('categories')
@@ -140,8 +156,15 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             .order('name');
       }
       if (!mounted) return;
+      final rawList = List<Map<String, dynamic>>.from(response);
+      final filteredList = rawList.where((category) {
+        final categoryUserId = category['user_id']?.toString();
+        return categoryUserId == null ||
+            (currentUserId != null && categoryUserId == currentUserId);
+      }).toList();
+
       setState(() {
-        _categories = List<Map<String, dynamic>>.from(response);
+        _categories = filteredList;
         if (_selectedCategoryId != null &&
             !_categories.any(
               (category) =>
