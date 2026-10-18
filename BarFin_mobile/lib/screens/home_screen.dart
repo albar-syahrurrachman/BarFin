@@ -20,6 +20,7 @@ import '../widgets/announcement_dialog.dart';
 import 'about_screen.dart';
 import 'add_transaction_screen.dart';
 import 'crop_avatar_screen.dart';
+import 'notification_screen.dart';
 import 'privacy_policy_screen.dart';
 import 'premium_screen.dart';
 import 'terms_license_screen.dart';
@@ -161,151 +162,15 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _showAnnouncementHistory() async {
-    await _loadAnnouncements(showLatest: false);
-    if (!mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) => Container(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.78,
-        ),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  ResponsiveHelper.wp(sheetContext, 5),
-                  ResponsiveHelper.hp(sheetContext, 2.5),
-                  ResponsiveHelper.wp(sheetContext, 5),
-                  ResponsiveHelper.hp(sheetContext, 1),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.notifications_active_rounded,
-                      color: Color(0xFF1E3A8A),
-                    ),
-                    SizedBox(width: ResponsiveHelper.wp(sheetContext, 2.5)),
-                    Expanded(
-                      child: Text(
-                        'Pengumuman BarFin',
-                        style: TextStyle(
-                          color: const Color(0xFF202A3B),
-                          fontSize: ResponsiveHelper.sp(sheetContext, 18),
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Tutup',
-                      onPressed: () => Navigator.pop(sheetContext),
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-                  ],
-                ),
-              ),
-              Flexible(
-                child: _announcements.isEmpty
-                    ? Padding(
-                        padding: EdgeInsets.all(
-                          ResponsiveHelper.wp(sheetContext, 8),
-                        ),
-                        child: Text(
-                          'Belum ada pengumuman aktif.',
-                          style: TextStyle(
-                            color: const Color(0xFF788397),
-                            fontSize: ResponsiveHelper.sp(sheetContext, 14),
-                          ),
-                        ),
-                      )
-                    : ListView.separated(
-                        shrinkWrap: true,
-                        padding: EdgeInsets.fromLTRB(
-                          ResponsiveHelper.wp(sheetContext, 4),
-                          0,
-                          ResponsiveHelper.wp(sheetContext, 4),
-                          ResponsiveHelper.hp(sheetContext, 2),
-                        ),
-                        itemCount: _announcements.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 8),
-                        itemBuilder: (context, index) {
-                          final announcement = _announcements[index];
-                          final type =
-                              announcement['type']?.toString() ?? 'info';
-                          final icon = _announcementIcon(type);
-                          return ListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 4,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                              side: const BorderSide(
-                                color: Color(0xFFE6ECF5),
-                              ),
-                            ),
-                            leading: CircleAvatar(
-                              backgroundColor: const Color(0xFF3B82F6)
-                                  .withValues(alpha: 0.1),
-                              foregroundColor: const Color(0xFF1E3A8A),
-                              child: Icon(icon),
-                            ),
-                            title: Text(
-                              announcement['title']?.toString() ??
-                                  'Pengumuman BarFin',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Color(0xFF202A3B),
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            subtitle: Text(
-                              announcement['message']?.toString() ?? '',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Color(0xFF788397),
-                              ),
-                            ),
-                            trailing: const Icon(
-                              Icons.chevron_right_rounded,
-                              color: Color(0xFF94A3B8),
-                            ),
-                            onTap: () async {
-                              Navigator.pop(sheetContext);
-                              await _showAnnouncementDialog(announcement);
-                            },
-                          );
-                        },
-                      ),
-              ),
-            ],
-          ),
-        ),
+  Future<void> _openNotificationScreen() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const NotificationScreen(),
       ),
     );
-  }
-
-  IconData _announcementIcon(String type) {
-    switch (type) {
-      case 'update':
-        return Icons.rocket_launch_rounded;
-      case 'maintenance':
-        return Icons.build_rounded;
-      case 'bugfix':
-        return Icons.verified_user_rounded;
-      default:
-        return Icons.campaign_rounded;
+    if (mounted) {
+      _loadAnnouncements(showLatest: false);
     }
   }
 
@@ -1239,8 +1104,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               IconButton(
-                tooltip: 'Pengumuman',
-                onPressed: _showAnnouncementHistory,
+                tooltip: 'Notifikasi',
+                onPressed: _openNotificationScreen,
                 style: IconButton.styleFrom(
                   foregroundColor: Colors.white,
                   backgroundColor: Colors.white.withValues(alpha: 0.14),
