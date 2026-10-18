@@ -148,20 +148,28 @@ function DownloadLink({
   href,
   version,
   className,
+  children,
 }: {
   href: string;
-  version: string;
+  version?: string;
   className: string;
+  children?: React.ReactNode;
 }) {
   return (
     <a
       href={href}
       download="BarFin.apk"
       className={className}
-      aria-label={`Unduh BarFin APK versi ${version}`}
+      aria-label={version ? `Unduh BarFin APK versi ${version}` : 'Unduh BarFin APK'}
     >
-      <span>Unduh BarFin APK ({version})</span>
-      <Download size={16} aria-hidden="true" />
+      {children ? (
+        children
+      ) : (
+        <>
+          <span>Unduh BarFin APK ({version})</span>
+          <Download size={16} aria-hidden="true" />
+        </>
+      )}
     </a>
   );
 }
@@ -566,9 +574,19 @@ export default function LandingPage() {
                 <h3 className="mt-4 text-lg font-bold">Mulai langkah finansial yang lebih baik</h3>
                 <p className="mt-3 text-sm leading-6 text-blue-100/80">Unduh BarFin gratis dan mulai mencatat transaksi pertama Anda hari ini.</p>
               </div>
-              <a href="#premium" className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-white transition hover:gap-3">
-                Kenali paket BarFin <ArrowRight size={16} />
-              </a>
+              <div className="mt-6 flex flex-col gap-3">
+                <DownloadLink
+                  href={apkUrl}
+                  version={version}
+                  className="flex items-center justify-center gap-2 rounded-xl bg-blue-500 px-4 py-3 text-sm font-bold text-white shadow-md shadow-blue-950/30 transition hover:bg-blue-400"
+                >
+                  <span>Unduh APK Sekarang</span>
+                  <Download size={15} />
+                </DownloadLink>
+                <a href="#premium" className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-blue-200 transition hover:text-white">
+                  Bandingkan fitur dengan Paket Premium <ArrowRight size={13} />
+                </a>
+              </div>
             </article>
           </div>
         </div>
@@ -583,20 +601,30 @@ export default function LandingPage() {
             <p className="mt-4 leading-7 text-slate-600">Nikmati pencatatan keuangan harian atau buka semua kemampuan BarFin dengan satu lisensi seumur hidup.</p>
           </div>
           <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-2">
-            <article className="rounded-3xl border border-slate-200 bg-white p-7 shadow-sm sm:p-9">
-              <div className="flex items-center gap-3">
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-600"><Receipt size={22} /></div>
-                <div><h3 className="text-xl font-extrabold">Paket Gratis</h3><p className="mt-1 text-sm text-slate-500">Fitur penting untuk mulai mencatat</p></div>
+            <article className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-7 shadow-sm sm:p-9">
+              <div>
+                <div className="flex items-center gap-3">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-600"><Receipt size={22} /></div>
+                  <div><h3 className="text-xl font-extrabold">Paket Gratis</h3><p className="mt-1 text-sm text-slate-500">Fitur penting untuk mulai mencatat</p></div>
+                </div>
+                <p className="mt-8 text-4xl font-extrabold tracking-tight text-slate-900">Rp 0<span className="ml-2 text-sm font-medium text-slate-500">selamanya</span></p>
+                <ul className="mt-7 space-y-4 text-sm text-slate-600">
+                  {['Pencatatan pemasukan dan pengeluaran', 'Kategori transaksi bawaan', 'Ringkasan keuangan dasar', 'Sinkronisasi data dengan akun Anda'].map((item) => (
+                    <li key={item} className="flex gap-3"><Check size={18} className="shrink-0 text-emerald-600" />{item}</li>
+                  ))}
+                </ul>
               </div>
-              <p className="mt-8 text-4xl font-extrabold tracking-tight text-slate-900">Rp 0<span className="ml-2 text-sm font-medium text-slate-500">selamanya</span></p>
-              <ul className="mt-7 space-y-4 text-sm text-slate-600">
-                {['Pencatatan pemasukan dan pengeluaran', 'Kategori transaksi bawaan', 'Ringkasan keuangan dasar', 'Sinkronisasi data dengan akun Anda'].map((item) => (
-                  <li key={item} className="flex gap-3"><Check size={18} className="shrink-0 text-emerald-600" />{item}</li>
-                ))}
-              </ul>
-              <a href="#fitur" className="mt-9 flex w-full items-center justify-center rounded-xl border border-slate-300 px-5 py-3.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50">
-                Mulai dengan Gratis
-              </a>
+              <div className="mt-9">
+                <DownloadLink
+                  href={apkUrl}
+                  version={version}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-4 text-sm font-bold text-white shadow-md shadow-slate-950/20 transition hover:-translate-y-0.5 hover:bg-slate-800"
+                >
+                  <span>Unduh BarFin Gratis (APK)</span>
+                  <Download size={16} />
+                </DownloadLink>
+                <p className="mt-2.5 text-center text-xs text-slate-500">Bebas digunakan selamanya • Tanpa kartu kredit</p>
+              </div>
             </article>
 
             <article className="relative rounded-3xl border border-blue-300 bg-gradient-to-b from-blue-50/80 to-white p-7 shadow-[0_22px_65px_-35px_rgba(37,99,235,0.55)] sm:p-9">
