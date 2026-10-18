@@ -54,6 +54,8 @@ class _HomeScreenState extends State<HomeScreen> {
   );
   List<Map<String, dynamic>> _transactions = [];
   DateTime _selectedMonth = DateFormatter.startOfMonth(DateTime.now());
+  bool _isCustomDateRange = false;
+  DateTimeRange? _customDateRange;
   int _allTimeIncome = 0;
   int _allTimeExpenses = 0;
   int _fetchGeneration = 0;
@@ -71,6 +73,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _fetchTransactions() async {
     final requestGeneration = ++_fetchGeneration;
     final selectedMonth = _selectedMonth;
+    final isCustom = _isCustomDateRange && _customDateRange != null;
+    final customRange = _customDateRange;
+
     if (mounted) {
       setState(() {
         _isLoading = _transactions.isEmpty;
@@ -82,18 +87,28 @@ class _HomeScreenState extends State<HomeScreen> {
       if (userId == null) {
         throw StateError('No authenticated user is available.');
       }
-      final startIso = DateFormatter.toIsoDate(
-        DateFormatter.startOfMonth(selectedMonth),
-      );
-      final nextMonthIso = DateFormatter.toIsoDate(
-        DateFormatter.startOfNextMonth(selectedMonth),
-      );
+      final String startIso;
+      final String nextPeriodIso;
+      if (isCustom && customRange != null) {
+        startIso = DateFormatter.toIsoDate(customRange.start);
+        nextPeriodIso = DateFormatter.toIsoDate(
+          customRange.end.add(const Duration(days: 1)),
+        );
+      } else {
+        startIso = DateFormatter.toIsoDate(
+          DateFormatter.startOfMonth(selectedMonth),
+        );
+        nextPeriodIso = DateFormatter.toIsoDate(
+          DateFormatter.startOfNextMonth(selectedMonth),
+        );
+      }
+
       final response = await _supabase
           .from('transactions')
           .select('*, categories(name)')
           .eq('user_id', userId)
           .gte('transaction_date', startIso)
-          .lt('transaction_date', nextMonthIso)
+          .lt('transaction_date', nextPeriodIso)
           .order('transaction_date', ascending: false)
           .order('created_at', ascending: false)
           .timeout(const Duration(seconds: 20));
@@ -165,11 +180,18 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     try {
+      final isCustom = _isCustomDateRange && _customDateRange != null;
+      final customPeriodTitle = isCustom
+          ? '${DateFormatter.formatShort(_customDateRange!.start)} - ${DateFormatter.formatShort(_customDateRange!.end)}'
+          : null;
+
       await ExcelService.exportToExcel(
         _transactions,
         _selectedMonth,
+        customPeriodTitle: customPeriodTitle,
       );
-      final monthTitle = DateFormatter.formatMonthYear(_selectedMonth);
+      final periodTitle =
+          customPeriodTitle ?? DateFormatter.formatMonthYear(_selectedMonth);
       if (!isPremium && user != null) {
         final nextCount = currentCount + 1;
         final remaining = 3 - nextCount;
@@ -186,13 +208,13 @@ class _HomeScreenState extends State<HomeScreen> {
           if (remaining > 0) {
             AppNotification.showSuccess(
               context,
-              'Laporan transaksi $monthTitle berhasil diekspor. '
+              'Laporan transaksi $periodTitle berhasil diekspor. '
               '(Sisa kuota gratis bulan ini: ${remaining}x)',
             );
           } else {
             AppNotification.showSuccess(
               context,
-              'Laporan transaksi $monthTitle berhasil diekspor. '
+              'Laporan transaksi $periodTitle berhasil diekspor. '
               '(Kuota gratis bulan ini telah habis)',
             );
           }
@@ -200,7 +222,7 @@ class _HomeScreenState extends State<HomeScreen> {
       } else if (mounted) {
         AppNotification.showSuccess(
           context,
-          'Laporan transaksi $monthTitle berhasil diekspor.',
+          'Laporan transaksi $periodTitle berhasil diekspor.',
         );
       }
     } catch (error) {
@@ -504,7 +526,270 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _viewReceiptFullscreen(BuildContext context, {required String receiptUrl}) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog.fullscreen(
+        backgroundColor: Colors.black,
+        child: Stack(
+          children: [
+            Center(
+              child: InteractiveViewer(
+                minScale: 0.5,
+                maxScale: 4.0,
+                child: Image.network(
+                  receiptUrl,
+                  fit: BoxFit.contain,
+                  loadingBuilder: (_, child, progress) {
+                    if (progress == null) return child;
+                    return const Center(
+                      child: CircularProgressIndicator(color: Colors.white),
+                    );
+                  },
+                  errorBuilder: (_, __, ___) => const Center(
+                    child: Text(
+                      'Gagal memuat foto bukti struk',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: MediaQuery.of(dialogContext).padding.top + 8,
+              right: 16,
+              child: IconButton(
+                icon: const Icon(
+                  Icons.close_rounded,
+                  color: Colors.white,
+                  size: 30,
+                ),
+                onPressed: () => Navigator.pop(dialogContext),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openDateRangeFilter() async {
+    final user = _supabase.auth.currentUser;
+    final isPremium = user?.userMetadata?['is_premium'] == true;
+
+    if (!isPremium) {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(
+              ResponsiveHelper.sp(dialogContext, 18),
+            ),
+          ),
+          title: Row(
+            children: [
+              Icon(
+                Icons.workspace_premium_rounded,
+                color: const Color(0xFFF59E0B),
+                size: ResponsiveHelper.sp(dialogContext, 24),
+              ),
+              SizedBox(width: ResponsiveHelper.wp(dialogContext, 2)),
+              Expanded(
+                child: Text(
+                  'Rentang Tanggal Khusus',
+                  style: TextStyle(
+                    color: const Color(0xFF202A3B),
+                    fontSize: ResponsiveHelper.sp(dialogContext, 17),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          content: Text(
+            'Filter Rentang Tanggal Khusus (Custom Date Range) adalah fitur eksklusif BarFin PRO untuk menganalisis pengeluaran & pemasukan pada periode tanggal bebas (misal: mingguan, liburan, atau proyek khusus).\n\nUpgrade ke BarFin PRO untuk membuka fitur ini selamanya!',
+            style: TextStyle(
+              color: const Color(0xFF788397),
+              fontSize: ResponsiveHelper.sp(dialogContext, 14),
+              height: 1.5,
+            ),
+          ),
+          actionsPadding: EdgeInsets.fromLTRB(
+            ResponsiveHelper.wp(dialogContext, 4),
+            0,
+            ResponsiveHelper.wp(dialogContext, 4),
+            ResponsiveHelper.hp(dialogContext, 2),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(
+                'Nanti Saja',
+                style: TextStyle(
+                  color: const Color(0xFF64748B),
+                  fontSize: ResponsiveHelper.sp(dialogContext, 14),
+                ),
+              ),
+            ),
+            FilledButton.icon(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const PremiumScreen()),
+                );
+              },
+              icon: const Icon(Icons.star_rounded, size: 18),
+              label: const Text('Beli Lisensi PRO'),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFF59E0B),
+                foregroundColor: const Color(0xFF0F172A),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(
+                    ResponsiveHelper.sp(dialogContext, 10),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    final now = DateTime.now();
+    final initialRange = _customDateRange ??
+        DateTimeRange(
+          start: now.subtract(const Duration(days: 7)),
+          end: now,
+        );
+
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: now,
+      initialDateRange: initialRange,
+      helpText: 'PILIH RENTANG TANGGAL TRANSAKSI',
+      cancelText: 'BATAL',
+      confirmText: 'TERAPKAN',
+      saveText: 'PILIH',
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: Color(0xFF3B82F6),
+              onPrimary: Colors.white,
+              surface: Colors.white,
+              onSurface: Color(0xFF202A3B),
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (picked != null && mounted) {
+      setState(() {
+        _isCustomDateRange = true;
+        _customDateRange = picked;
+      });
+      await _fetchTransactions();
+    }
+  }
+
   Widget _monthSelector(BuildContext context) {
+    if (_isCustomDateRange && _customDateRange != null) {
+      final startStr = DateFormatter.formatShort(_customDateRange!.start);
+      final endStr = DateFormatter.formatShort(_customDateRange!.end);
+      return Padding(
+        padding: EdgeInsets.fromLTRB(
+          ResponsiveHelper.wp(context, 4.8),
+          ResponsiveHelper.hp(context, 1.5),
+          ResponsiveHelper.wp(context, 4.8),
+          ResponsiveHelper.hp(context, 0.5),
+        ),
+        child: Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: ResponsiveHelper.wp(context, 3.5),
+            vertical: ResponsiveHelper.hp(context, 1),
+          ),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFFEFF6FF), Color(0xFFDBEAFE)],
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+            ),
+            borderRadius:
+                BorderRadius.circular(ResponsiveHelper.sp(context, 16)),
+            border: Border.all(
+              color: const Color(0xFF93C5FD),
+              width: ResponsiveHelper.sp(context, 1),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF1E3A8A).withValues(alpha: 0.06),
+                blurRadius: ResponsiveHelper.sp(context, 10),
+                offset: Offset(0, ResponsiveHelper.hp(context, 0.3)),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF3B82F6),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(
+                  Icons.date_range_rounded,
+                  color: Colors.white,
+                  size: 18,
+                ),
+              ),
+              SizedBox(width: ResponsiveHelper.wp(context, 3)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Rentang Tanggal Khusus (PRO)',
+                      style: TextStyle(
+                        color: const Color(0xFF1E40AF),
+                        fontSize: ResponsiveHelper.sp(context, 11),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      '$startStr - $endStr',
+                      style: TextStyle(
+                        color: const Color(0xFF1E3A8A),
+                        fontSize: ResponsiveHelper.sp(context, 14),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Kembali ke tampilan bulanan',
+                icon: const Icon(Icons.close_rounded, color: Color(0xFF1E40AF)),
+                onPressed: () {
+                  setState(() {
+                    _isCustomDateRange = false;
+                    _customDateRange = null;
+                  });
+                  _fetchTransactions();
+                },
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     final currentMonth = DateFormatter.startOfMonth(DateTime.now());
     final canGoForward = _selectedMonth.isBefore(currentMonth);
     return Padding(
@@ -564,6 +849,24 @@ class _HomeScreenState extends State<HomeScreen> {
               padding: EdgeInsets.all(ResponsiveHelper.wp(context, 2)),
               iconSize: ResponsiveHelper.sp(context, 20),
               icon: const Icon(Icons.chevron_right),
+            ),
+            Container(
+              height: ResponsiveHelper.hp(context, 3),
+              width: 1,
+              color: const Color(0xFFE2E8F0),
+              margin: EdgeInsets.symmetric(
+                horizontal: ResponsiveHelper.wp(context, 1),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Filter rentang tanggal (PRO)',
+              onPressed: _openDateRangeFilter,
+              padding: EdgeInsets.all(ResponsiveHelper.wp(context, 2)),
+              iconSize: ResponsiveHelper.sp(context, 20),
+              icon: const Icon(
+                Icons.calendar_month_outlined,
+                color: Color(0xFF3B82F6),
+              ),
             ),
           ],
         ),
@@ -829,6 +1132,21 @@ class _HomeScreenState extends State<HomeScreen> {
         transaction['categories']?['name']?.toString() ?? 'Lainnya';
     final categoryColor = _categoryColor(category);
 
+    final rawReceiptUrl = transaction['receipt_url']?.toString();
+    final note = transaction['note']?.toString() ?? '';
+    final String? effectiveReceiptUrl;
+    if (rawReceiptUrl != null && rawReceiptUrl.trim().isNotEmpty) {
+      effectiveReceiptUrl = rawReceiptUrl.trim();
+    } else if (note.contains('[Struk: http')) {
+      final match = RegExp(r'\[Struk:\s*(https?://[^\s\]]+)\]').firstMatch(note);
+      effectiveReceiptUrl = match?.group(1);
+    } else {
+      effectiveReceiptUrl = null;
+    }
+    final displayNote = note
+        .replaceAll(RegExp(r'\s*\[Struk:\s*https?://[^\s\]]+\]'), '')
+        .trim();
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -880,9 +1198,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        transaction['note']?.toString().trim().isNotEmpty ==
-                                true
-                            ? transaction['note'].toString()
+                        displayNote.isNotEmpty
+                            ? displayNote
                             : 'Tanpa Catatan',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -893,15 +1210,68 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                       SizedBox(height: ResponsiveHelper.hp(context, 0.5)),
-                      Text(
-                        category,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: const Color(0xFF788397),
-                          fontSize: ResponsiveHelper.sp(context, 12),
-                          fontWeight: FontWeight.w500,
-                        ),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              category,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: const Color(0xFF788397),
+                                fontSize: ResponsiveHelper.sp(context, 12),
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                          if (effectiveReceiptUrl != null) ...[
+                            SizedBox(width: ResponsiveHelper.wp(context, 2)),
+                            GestureDetector(
+                              onTap: () => _viewReceiptFullscreen(
+                                context,
+                                receiptUrl: effectiveReceiptUrl!,
+                              ),
+                              child: Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal:
+                                      ResponsiveHelper.wp(context, 1.8),
+                                  vertical:
+                                      ResponsiveHelper.hp(context, 0.2),
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEFF6FF),
+                                  borderRadius: BorderRadius.circular(4),
+                                  border: Border.all(
+                                    color: const Color(0xFFBFDBFE),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.receipt_long_rounded,
+                                      size: ResponsiveHelper.sp(context, 11),
+                                      color: const Color(0xFF2563EB),
+                                    ),
+                                    SizedBox(
+                                      width:
+                                          ResponsiveHelper.wp(context, 0.8),
+                                    ),
+                                    Text(
+                                      'Struk',
+                                      style: TextStyle(
+                                        fontSize:
+                                            ResponsiveHelper.sp(context, 10),
+                                        fontWeight: FontWeight.w600,
+                                        color: const Color(0xFF2563EB),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ],
                   ),

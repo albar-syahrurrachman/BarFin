@@ -9,8 +9,9 @@ import '../helpers/date_formatter.dart';
 class ExcelService {
   static Future<String> exportToExcel(
     List<Map<String, dynamic>> data,
-    DateTime month,
-  ) async {
+    DateTime month, {
+    String? customPeriodTitle,
+  }) async {
     final excel = Excel.createExcel();
     final sheet = excel['Laporan Transaksi'];
     excel.delete('Sheet1');
@@ -21,7 +22,14 @@ class ExcelService {
       backgroundColorHex: ExcelColor.fromHexString('#3B82F6'),
       fontColorHex: ExcelColor.fromHexString('#FFFFFF'),
     );
-    final headers = ['Tanggal', 'Jenis', 'Kategori', 'Nominal (Rp)', 'Catatan'];
+    final headers = [
+      'Tanggal',
+      'Jenis',
+      'Kategori',
+      'Nominal (Rp)',
+      'Catatan',
+      'Bukti Struk',
+    ];
     final maxCharacters = headers.map((header) => header.length).toList();
 
     void includeRow(List<String> values) {
@@ -57,30 +65,35 @@ class ExcelService {
       final categoryName =
           transaction['categories']?['name']?.toString() ?? 'Lainnya';
       final note = transaction['note']?.toString() ?? '';
-      includeRow([dateText, typeText, categoryName, amount.toString(), note]);
+      final receiptUrl = transaction['receipt_url']?.toString() ?? '';
+      final receiptStatus = receiptUrl.isNotEmpty ? 'Ada (Tersimpan)' : '-';
+      includeRow([dateText, typeText, categoryName, amount.toString(), note, receiptStatus]);
       sheet.appendRow([
         TextCellValue(dateText),
         TextCellValue(typeText),
         TextCellValue(categoryName),
         IntCellValue(amount),
         TextCellValue(note),
+        TextCellValue(receiptStatus),
       ]);
     }
 
-    includeRow(['Total Pemasukan', '', '', totalIncome.toString(), '']);
+    includeRow(['Total Pemasukan', '', '', totalIncome.toString(), '', '']);
     sheet.appendRow([
       TextCellValue('Total Pemasukan'),
       TextCellValue(''),
       TextCellValue(''),
       IntCellValue(totalIncome),
       TextCellValue(''),
+      TextCellValue(''),
     ]);
-    includeRow(['Total Pengeluaran', '', '', totalExpenses.toString(), '']);
+    includeRow(['Total Pengeluaran', '', '', totalExpenses.toString(), '', '']);
     sheet.appendRow([
       TextCellValue('Total Pengeluaran'),
       TextCellValue(''),
       TextCellValue(''),
       IntCellValue(totalExpenses),
+      TextCellValue(''),
       TextCellValue(''),
     ]);
     includeRow([
@@ -89,6 +102,7 @@ class ExcelService {
       '',
       (totalIncome - totalExpenses).toString(),
       '',
+      '',
     ]);
     sheet.appendRow([
       TextCellValue('Selisih'),
@@ -96,9 +110,10 @@ class ExcelService {
       TextCellValue(''),
       IntCellValue(totalIncome - totalExpenses),
       TextCellValue(''),
+      TextCellValue(''),
     ]);
 
-    const minWidths = [18.0, 14.0, 16.0, 16.0, 20.0];
+    const minWidths = [18.0, 14.0, 16.0, 16.0, 20.0, 16.0];
     for (var column = 0; column < minWidths.length; column++) {
       sheet.setColumnWidth(
         column,
@@ -111,12 +126,20 @@ class ExcelService {
       throw StateError('Excel file could not be generated.');
     }
     final directory = await getApplicationDocumentsDirectory();
-    final monthName = DateFormatter.formatMonthYear(month).replaceAll(' ', '_');
-    final file = File('${directory.path}/BarFin_$monthName.xlsx');
+    final String periodLabel;
+    final String filePeriodSuffix;
+    if (customPeriodTitle != null && customPeriodTitle.isNotEmpty) {
+      periodLabel = customPeriodTitle;
+      filePeriodSuffix = customPeriodTitle.replaceAll(RegExp(r'[^a-zA-Z0-9]+'), '_');
+    } else {
+      periodLabel = DateFormatter.formatMonthYear(month);
+      filePeriodSuffix = periodLabel.replaceAll(' ', '_');
+    }
+    final file = File('${directory.path}/BarFin_$filePeriodSuffix.xlsx');
     await file.writeAsBytes(bytes);
     await Share.shareXFiles(
       [XFile(file.path)],
-      text: 'Laporan Keuangan BarFin ${DateFormatter.formatMonthYear(month)}',
+      text: 'Laporan Keuangan BarFin $periodLabel',
     );
     return file.path;
   }

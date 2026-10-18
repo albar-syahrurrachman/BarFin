@@ -476,6 +476,10 @@ class _PremiumScreenState extends State<PremiumScreen> {
                     '📑 Ekspor laporan keuangan Excel (.xlsx) tanpa batas.'),
                 _feature('🎨 Kustomisasi kategori transaksi tanpa batasan.'),
                 _feature(
+                    '📅 Filter rentang tanggal transaksi bebas (Custom Date Range).'),
+                _feature(
+                    '📸 Lampirkan foto bukti transaksi & struk di cloud tanpa batas.'),
+                _feature(
                   '⚡ Sinkronisasi cloud database Supabase prioritas tinggi.',
                 ),
                 _feature(

@@ -9,13 +9,50 @@ class CategoryIcon extends StatelessWidget {
   const CategoryIcon({
     super.key,
     required this.category,
+    this.iconName,
     this.size = 22.0,
     this.color,
   });
 
   final String category;
+  final String? iconName;
   final double size;
   final Color? color;
+
+  static const List<Map<String, dynamic>> presetIcons = [
+    {'key': 'restaurant', 'label': 'Makanan', 'icon': Icons.restaurant, 'color': Color(0xFFE18A37)},
+    {'key': 'coffee', 'label': 'Kopi & Cafe', 'icon': Icons.local_cafe_rounded, 'color': Color(0xFF8D6E63)},
+    {'key': 'shopping_bag', 'label': 'Belanja', 'icon': Icons.shopping_bag_rounded, 'color': Color(0xFFB34878)},
+    {'key': 'directions_car', 'label': 'Transport', 'icon': Icons.directions_car_rounded, 'color': Color(0xFF3977C3)},
+    {'key': 'home', 'label': 'Tempat Tinggal', 'icon': Icons.home_rounded, 'color': Color(0xFF6366F1)},
+    {'key': 'receipt_long', 'label': 'Tagihan', 'icon': Icons.receipt_long_rounded, 'color': Color(0xFF7658B6)},
+    {'key': 'movie', 'label': 'Hiburan', 'icon': Icons.movie_rounded, 'color': Color(0xFF10B981)},
+    {'key': 'fitness_center', 'label': 'Olahraga', 'icon': Icons.fitness_center_rounded, 'color': Color(0xFFEF4444)},
+    {'key': 'medical_services', 'label': 'Kesehatan', 'icon': Icons.medical_services_rounded, 'color': Color(0xFF06B6D4)},
+    {'key': 'school', 'label': 'Pendidikan', 'icon': Icons.school_rounded, 'color': Color(0xFF3B82F6)},
+    {'key': 'pets', 'label': 'Hewan', 'icon': Icons.pets_rounded, 'color': Color(0xFFF59E0B)},
+    {'key': 'flight', 'label': 'Liburan', 'icon': Icons.flight_rounded, 'color': Color(0xFF0EA5E9)},
+    {'key': 'payments', 'label': 'Gaji', 'icon': Icons.payments_rounded, 'color': Color(0xFF10B981)},
+    {'key': 'trending_up', 'label': 'Investasi', 'icon': Icons.trending_up_rounded, 'color': Color(0xFF10B981)},
+    {'key': 'card_giftcard', 'label': 'Hadiah / Bonus', 'icon': Icons.card_giftcard_rounded, 'color': Color(0xFFEC4899)},
+    {'key': 'grid_view', 'label': 'Lainnya', 'icon': Icons.grid_view_rounded, 'color': Color(0xFF64748B)},
+  ];
+
+  static IconData iconForKey(String? key) {
+    if (key == null) return Icons.grid_view_rounded;
+    for (final item in presetIcons) {
+      if (item['key'] == key) return item['icon'] as IconData;
+    }
+    return Icons.grid_view_rounded;
+  }
+
+  static Color colorForKey(String? key) {
+    if (key == null) return const Color(0xFF3B82F6);
+    for (final item in presetIcons) {
+      if (item['key'] == key) return item['color'] as Color;
+    }
+    return const Color(0xFF3B82F6);
+  }
 
   /// Memetakan nama kategori ke path file PNG
   static String? assetPathFor(String category) {
@@ -54,10 +91,16 @@ class CategoryIcon extends StatelessWidget {
   }
 
   /// Ikon Material Icons bawaan sebagai fallback
-  static IconData defaultIcon(String category) {
+  static IconData defaultIcon(String category, [String? explicitIcon]) {
+    if (explicitIcon != null && explicitIcon.isNotEmpty) {
+      return iconForKey(explicitIcon);
+    }
     final normalized = category.toLowerCase().trim();
     if (normalized.contains('makan') || normalized.contains('minum')) {
       return Icons.restaurant;
+    }
+    if (normalized.contains('kopi') || normalized.contains('cafe')) {
+      return Icons.local_cafe_rounded;
     }
     if (normalized.contains('transport')) return Icons.directions_car;
     if (normalized.contains('belanja')) return Icons.shopping_bag;
@@ -72,11 +115,23 @@ class CategoryIcon extends StatelessWidget {
       return Icons.medical_services_outlined;
     }
     if (normalized.contains('pendidikan')) return Icons.school_outlined;
+    if (normalized.contains('olahraga') || normalized.contains('gym')) {
+      return Icons.fitness_center_rounded;
+    }
+    if (normalized.contains('hewan') || normalized.contains('pet')) {
+      return Icons.pets_rounded;
+    }
+    if (normalized.contains('liburan') || normalized.contains('wisata')) {
+      return Icons.flight_rounded;
+    }
     return Icons.grid_view_rounded;
   }
 
   /// Warna default kategori
-  static Color defaultColor(String category) {
+  static Color defaultColor(String category, [String? explicitIcon]) {
+    if (explicitIcon != null && explicitIcon.isNotEmpty) {
+      return colorForKey(explicitIcon);
+    }
     final normalized = category.toLowerCase().trim();
     if (normalized.contains('makan') || normalized.contains('minum')) {
       return const Color(0xFFE18A37);
@@ -95,6 +150,16 @@ class CategoryIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (iconName != null && iconName!.isNotEmpty) {
+      final explicitIcon = defaultIcon(category, iconName);
+      final explicitColor = color ?? defaultColor(category, iconName);
+      return Icon(
+        explicitIcon,
+        size: size,
+        color: explicitColor,
+      );
+    }
+
     final path = assetPathFor(category);
     final fallbackIcon = defaultIcon(category);
     final iconColor = color ?? defaultColor(category);
