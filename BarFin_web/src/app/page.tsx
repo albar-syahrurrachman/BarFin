@@ -688,36 +688,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section className="bg-[#F8FAFF] px-5 pb-20 sm:px-8 lg:pb-24">
-        <div className="mx-auto max-w-7xl rounded-3xl bg-gradient-to-br from-[#102454] via-[#0B1D45] to-[#071638] px-6 py-12 text-center shadow-[0_24px_70px_-32px_rgba(7,22,56,0.7)] sm:px-12 sm:py-16">
-          <h2 className="mx-auto max-w-3xl text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-            Mulai Kelola Finansial Anda Lebih Cerdas Hari Ini
-          </h2>
-          <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-blue-100/80 sm:text-base">
-            Unduh BarFin gratis sekarang dan nikmati pencatatan keuangan harian yang rapi, aman, dan tanpa ribet.
-          </p>
-          <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-            <DownloadLink
-              href={apkUrl}
-              version={version}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-6 py-3.5 text-sm font-bold text-[#102454] shadow-lg transition hover:-translate-y-0.5 hover:bg-blue-50"
-            >
-              <span>Unduh BarFin APK</span>
-              <Download size={17} aria-hidden="true" />
-            </DownloadLink>
-            <a
-              href={WHATSAPP_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-6 py-3.5 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-white/15"
-            >
-              <WhatsAppIcon className="h-[17px] w-[17px]" />
-              Konsultasi via WhatsApp
-            </a>
-          </div>
-        </div>
-      </section>
-
       <footer className="border-t border-blue-500/15 bg-[#071638] px-5 py-12 text-blue-100/75 sm:px-8">
         <div className="mx-auto flex max-w-7xl flex-col gap-10 md:flex-row md:items-start md:justify-between">
           <div className="max-w-md">
@@ -750,6 +720,14 @@ export default function LandingPage() {
                 <li><a href="#keunggulan" className="transition hover:text-white">Keunggulan Aplikasi</a></li>
                 <li><a href="#premium" className="transition hover:text-white">Paket &amp; Lisensi</a></li>
                 <li><a href="#faq" className="transition hover:text-white">Tanya Jawab (FAQ)</a></li>
+              </ul>
+            </div>
+
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-white">Informasi &amp; Legal</p>
+              <ul className="mt-3.5 space-y-2.5 text-xs">
+                <li><a href="/privasi" className="transition hover:text-white">Kebijakan Privasi</a></li>
+                <li><a href="/syarat-ketentuan" className="transition hover:text-white">Syarat &amp; Ketentuan</a></li>
               </ul>
             </div>
 
