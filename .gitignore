@@ -50,6 +50,8 @@ app.*.map.json
 *.keystore
 *.apk
 *.aab
+keystore_info.txt
+**/keystore_info.txt
 
 # Environment & local secrets
 .env
