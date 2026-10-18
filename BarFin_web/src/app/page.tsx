@@ -6,19 +6,30 @@ import {
   ArrowDown,
   ArrowRight,
   BadgeCheck,
+  Banknote,
   Bell,
+  Calendar,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   CreditCard,
   Download,
   FileSpreadsheet,
+  Home,
   Layers,
   Mail,
   Menu,
   PieChart,
+  Plus,
   Receipt,
   ShieldCheck,
+  ShoppingBag,
   SlidersHorizontal,
+  User,
+  Utensils,
+  Wallet,
+  Wifi,
   X,
 } from 'lucide-react';
 
@@ -322,67 +333,154 @@ export default function LandingPage() {
             <div className="absolute h-[360px] w-[360px] rounded-full bg-blue-500/20 blur-3xl" />
             <div className="absolute right-4 top-10 h-24 w-24 rounded-full border border-blue-200/10" />
             <div className="absolute bottom-6 left-6 h-14 w-14 rounded-full border border-blue-200/10" />
-            <div className="relative z-10 w-[270px] rounded-[2.65rem] border-[7px] border-slate-800 bg-slate-950 p-2 shadow-2xl shadow-blue-950/60 ring-1 ring-white/20 transition duration-500 hover:-translate-y-2">
-              <div className="overflow-hidden rounded-[2rem] bg-[#F6F8FC] text-slate-900">
-                <div className="flex h-8 items-center justify-center bg-white">
-                  <div className="h-1.5 w-16 rounded-full bg-slate-200" />
-                </div>
-                <div className="bg-gradient-to-br from-[#1E3A8A] to-[#2563EB] px-5 pb-5 pt-3 text-white">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-[10px] text-blue-100">Selamat pagi,</p>
-                      <p className="text-sm font-bold">Rani 👋</p>
-                    </div>
-                    <div className="rounded-full border border-white/20 bg-white/15 p-2">
-                      <Bell size={14} />
+            <div className="relative z-10 w-[280px] rounded-[2.65rem] border-[7px] border-slate-800 bg-slate-950 p-1.5 shadow-2xl shadow-blue-950/60 ring-1 ring-white/20 transition duration-500 hover:-translate-y-2">
+              <div className="overflow-hidden rounded-[2.1rem] bg-[#F8FAFC] text-slate-900 select-none">
+                {/* Header with blue gradient */}
+                <div className="rounded-b-[2rem] bg-gradient-to-b from-[#2563EB] to-[#3B82F6] px-3.5 pt-2 pb-4 text-white">
+                  {/* Status Bar */}
+                  <div className="flex items-center justify-between px-1 text-[10px] font-medium text-white/90">
+                    <span>03.39</span>
+                    <div className="flex items-center gap-1.5 text-[10px]">
+                      <Wifi size={11} strokeWidth={2.5} />
+                      <span className="text-[9px] font-bold">83%</span>
                     </div>
                   </div>
-                  <div className="mt-5 rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
-                    <p className="text-[10px] font-medium text-blue-100">Total Saldo</p>
-                    <p className="mt-1 text-[23px] font-extrabold tracking-tight">Rp 8.450.000</p>
-                    <div className="mt-3 flex items-center gap-1.5 text-[10px] text-blue-100">
-                      <PieChart size={12} /> Keuangan bulan ini
-                    </div>
-                  </div>
-                </div>
-                <div className="space-y-4 px-4 py-4">
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="rounded-xl bg-white p-3 shadow-sm">
-                      <div className="mb-2 inline-flex rounded-lg bg-rose-50 p-1.5 text-rose-500"><ArrowDown size={13} /></div>
-                      <p className="text-[9px] text-slate-500">Pengeluaran</p>
-                      <p className="mt-0.5 text-xs font-bold">Rp 2.150.000</p>
-                    </div>
-                    <div className="rounded-xl bg-white p-3 shadow-sm">
-                      <div className="mb-2 inline-flex rounded-lg bg-emerald-50 p-1.5 text-emerald-600"><ArrowRight size={13} /></div>
-                      <p className="text-[9px] text-slate-500">Pemasukan</p>
-                      <p className="mt-0.5 text-xs font-bold">Rp 5.000.000</p>
-                    </div>
-                  </div>
-                  <div className="rounded-xl bg-white p-3 shadow-sm">
-                    <div className="mb-3 flex items-center justify-between">
-                      <p className="text-[11px] font-bold">Transaksi terbaru</p>
-                      <span className="text-[9px] font-semibold text-blue-600">Lihat semua</span>
-                    </div>
-                    {[
-                      ['🛒', 'Belanja bulanan', 'Hari ini, 10:42', '- Rp 425.000', 'text-rose-600'],
-                      ['☕', 'Kopi & camilan', 'Hari ini, 08:15', '- Rp 38.000', 'text-rose-600'],
-                      ['💼', 'Gaji bulanan', 'Kemarin', '+ Rp 5.000.000', 'text-emerald-600'],
-                    ].map(([icon, title, detail, amount, color]) => (
-                      <div key={title} className="flex items-center gap-2.5 border-t border-slate-100 py-2.5 first:border-0">
-                        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-50 text-sm">{icon}</span>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-[10px] font-semibold">{title}</p>
-                          <p className="text-[9px] text-slate-400">{detail}</p>
-                        </div>
-                        <span className={`whitespace-nowrap text-[9px] font-bold ${color}`}>{amount}</span>
+
+                  {/* App Bar / Greeting */}
+                  <div className="mt-2.5 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/20 backdrop-blur-xs">
+                        <Wallet size={16} className="text-white" />
                       </div>
-                    ))}
+                      <div>
+                        <p className="text-xs font-bold leading-tight">Halo, Albar 👋</p>
+                        <p className="text-[9px] text-blue-100">Catatan Keuangan BarFin</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-white/20 backdrop-blur-xs">
+                        <Bell size={12} className="text-white" />
+                      </div>
+                      <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-white/20 backdrop-blur-xs">
+                        <Download size={12} className="text-white" />
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex justify-around border-t border-slate-100 pt-3 text-[10px] font-medium text-slate-400">
-                    <span className="font-bold text-blue-700">Beranda</span>
-                    <span>Transaksi</span>
-                    <span>Laporan</span>
-                    <span>Profil</span>
+
+                  {/* Balance Card */}
+                  <div className="mt-3.5 rounded-2xl bg-white p-3.5 shadow-md shadow-blue-950/15 text-slate-800">
+                    <p className="text-[10px] font-medium text-slate-400">Total Saldo</p>
+                    <p className="mt-0.5 text-[20px] font-extrabold tracking-tight text-slate-900">Rp 1.135.000</p>
+                    <div className="my-2.5 h-px bg-slate-100" />
+                    <div className="grid grid-cols-2 divide-x divide-slate-100">
+                      <div>
+                        <p className="text-[9px] text-slate-400">Pemasukan</p>
+                        <p className="mt-0.5 text-xs font-bold text-emerald-500">Rp 1.200.000</p>
+                      </div>
+                      <div className="pl-3">
+                        <p className="text-[9px] text-slate-400">Pengeluaran</p>
+                        <p className="mt-0.5 text-xs font-bold text-rose-500">Rp 65.000</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Body Content */}
+                <div className="px-3.5 pt-2.5 pb-2">
+                  {/* Date Selector */}
+                  <div className="flex items-center justify-between rounded-xl border border-slate-100/80 bg-white px-3 py-2 shadow-xs">
+                    <div className="flex items-center gap-2">
+                      <ChevronLeft size={13} className="text-slate-400" />
+                      <span className="text-[11px] font-bold text-slate-800">Oktober 2026</span>
+                      <ChevronRight size={13} className="text-slate-400" />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="h-3.5 w-px bg-slate-200" />
+                      <Calendar size={13} className="text-blue-500" />
+                    </div>
+                  </div>
+
+                  {/* Section Title */}
+                  <div className="mt-3 flex items-center justify-between px-0.5">
+                    <span className="text-xs font-bold text-slate-800">Transaksi</span>
+                    <span className="text-[10px] text-slate-400">3 catatan</span>
+                  </div>
+
+                  {/* Daily Subheader */}
+                  <div className="mt-1 flex items-center justify-between px-0.5">
+                    <span className="text-[10px] font-medium text-slate-600">Hari Ini</span>
+                    <span className="text-[10px] font-semibold text-emerald-500">+Rp 1.135.000</span>
+                  </div>
+
+                  {/* Transaction Items */}
+                  <div className="mt-1.5 space-y-1.5">
+                    {/* Item 1 */}
+                    <div className="flex items-center justify-between rounded-xl border border-slate-100/80 bg-white p-2.5 shadow-xs">
+                      <div className="flex items-center gap-2.5">
+                        <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                          <Utensils size={13} />
+                        </div>
+                        <div>
+                          <p className="text-[11px] font-bold text-slate-800 leading-tight">Beli Mie Ayam</p>
+                          <p className="text-[9px] text-slate-400">Makanan &amp; Minuman</p>
+                        </div>
+                      </div>
+                      <span className="text-[11px] font-bold text-rose-500">-Rp 15.000</span>
+                    </div>
+
+                    {/* Item 2 */}
+                    <div className="flex items-center justify-between rounded-xl border border-slate-100/80 bg-white p-2.5 shadow-xs">
+                      <div className="flex items-center gap-2.5">
+                        <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-pink-50 text-pink-500">
+                          <ShoppingBag size={13} />
+                        </div>
+                        <div>
+                          <p className="text-[11px] font-bold text-slate-800 leading-tight">Beli Parfum</p>
+                          <p className="text-[9px] text-slate-400">Belanja</p>
+                        </div>
+                      </div>
+                      <span className="text-[11px] font-bold text-rose-500">-Rp 50.000</span>
+                    </div>
+
+                    {/* Item 3 */}
+                    <div className="flex items-center justify-between rounded-xl border border-slate-100/80 bg-white p-2.5 shadow-xs">
+                      <div className="flex items-center gap-2.5">
+                        <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                          <Banknote size={13} />
+                        </div>
+                        <div>
+                          <p className="text-[11px] font-bold text-slate-800 leading-tight">Hasil Gajian</p>
+                          <p className="text-[9px] text-slate-400">Gaji</p>
+                        </div>
+                      </div>
+                      <span className="text-[11px] font-bold text-emerald-500">+Rp 1.200.000</span>
+                    </div>
+                  </div>
+
+                  {/* FAB Button */}
+                  <div className="mt-2.5 flex justify-end">
+                    <div className="inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-3 py-1.5 text-[10px] font-semibold text-white shadow-md shadow-blue-500/25">
+                      <Plus size={12} strokeWidth={2.5} />
+                      Tambah Transaksi
+                    </div>
+                  </div>
+                </div>
+
+                {/* Bottom Navigation */}
+                <div className="border-t border-slate-100 bg-white px-6 pt-2 pb-1.5">
+                  <div className="flex items-center justify-around">
+                    <div className="flex flex-col items-center gap-0.5 text-blue-600">
+                      <Home size={14} className="fill-blue-600 text-blue-600" />
+                      <span className="text-[9px] font-bold">Beranda</span>
+                    </div>
+                    <div className="flex flex-col items-center gap-0.5 text-slate-400">
+                      <User size={14} />
+                      <span className="text-[9px] font-medium">Profil</span>
+                    </div>
+                  </div>
+                  {/* Android Home indicator bar */}
+                  <div className="mt-2 flex justify-center">
+                    <div className="h-1 w-20 rounded-full bg-slate-900" />
                   </div>
                 </div>
               </div>
