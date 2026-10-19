@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import versionConfig from '@/config/version.json';
 import { Download, Mail } from 'lucide-react';
 
 const APK_URL =
@@ -10,6 +11,7 @@ const EMAIL_URL =
   'mailto:albars2020@gmail.com?subject=Pertanyaan%20/%20Kerjasama%20BarFin';
 const INSTAGRAM_URL =
   'https://www.instagram.com/with.abey?srtk=MWg5ZnEyM2l1NWI5dQ==';
+const version = versionConfig.version;
 
 function WhatsAppIcon({ className = 'h-4 w-4' }: { className?: string }) {
   return (
@@ -182,7 +184,7 @@ export default function LegalFooter() {
                 className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-blue-600 px-3 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-950/40 transition hover:-translate-y-0.5 hover:bg-blue-500"
               >
                 <Download size={14} />
-                <span>BarFin APK (v7.11.27)</span>
+                <span>BarFin APK ({version})</span>
               </a>
             </div>
           </div>

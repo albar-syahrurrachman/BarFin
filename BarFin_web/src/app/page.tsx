@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
+import versionConfig from '@/config/version.json';
 import {
   ArrowDown,
   ArrowRight,
@@ -35,7 +36,7 @@ import {
 const DEFAULT_SUPABASE_APK_URL =
   'https://ywmodspxtqpgdevdyzfm.supabase.co/storage/v1/object/public/releases/BarFin.apk';
 
-const FALLBACK_VERSION = 'v7.11.27';
+const FALLBACK_VERSION = versionConfig.version;
 const FALLBACK_APK_URL =
   process.env.NEXT_PUBLIC_APK_DOWNLOAD_URL || DEFAULT_SUPABASE_APK_URL;
 const RELEASE_API_URL =
