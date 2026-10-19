@@ -66,7 +66,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _loadError;
   bool _isSigningOut = false;
   int _selectedTab = 0;
-  List<Map<String, dynamic>> _announcements = [];
+  bool _hasUnreadAnnouncement = false;
 
   @override
   void initState() {
@@ -87,9 +87,13 @@ class _HomeScreenState extends State<HomeScreen> {
       final announcements = List<Map<String, dynamic>>.from(response);
       final preferences = await SharedPreferences.getInstance();
       final lastSeenId = preferences.getString('last_seen_announcement_id');
+      final latestAnnouncementId = announcements.isNotEmpty
+          ? announcements.first['id']?.toString()
+          : null;
       if (!mounted) return;
       setState(() {
-        _announcements = announcements;
+        _hasUnreadAnnouncement =
+            latestAnnouncementId != null && latestAnnouncementId != lastSeenId;
       });
 
       if (showLatest &&
@@ -121,6 +125,9 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
     if (!mounted) return;
+    setState(() {
+      _hasUnreadAnnouncement = false;
+    });
     try {
       final preferences = await SharedPreferences.getInstance();
       await preferences.setString(
@@ -163,6 +170,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _openNotificationScreen() async {
+    setState(() {
+      _hasUnreadAnnouncement = false;
+    });
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -170,7 +180,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
     if (mounted) {
-      _loadAnnouncements(showLatest: false);
+      await _loadAnnouncements(showLatest: false);
     }
   }
 
@@ -1122,7 +1132,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       Icons.notifications_outlined,
                       size: ResponsiveHelper.sp(context, 22),
                     ),
-                    if (_announcements.isNotEmpty)
+                    if (_hasUnreadAnnouncement)
                       Positioned(
                         top: -3,
                         right: -3,

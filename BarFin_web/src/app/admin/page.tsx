@@ -102,6 +102,16 @@ export default function AdminDashboardPage() {
   const [announcementActionLabel, setAnnouncementActionLabel] = useState('');
   const [announcementIsActive, setAnnouncementIsActive] = useState(true);
 
+  useEffect(() => {
+    if (!announcementSuccess) return;
+
+    const timeoutId = window.setTimeout(() => {
+      setAnnouncementSuccess(null);
+    }, 4000);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [announcementSuccess]);
+
   // Quick WhatsApp activator states
   const [quickEmail, setQuickEmail] = useState('');
   const [isActivatingQuick, setIsActivatingQuick] = useState(false);
