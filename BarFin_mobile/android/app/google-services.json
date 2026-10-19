@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "343347466788",
+    "project_id": "barfin-f9f3a",
+    "storage_bucket": "barfin-f9f3a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:343347466788:android:90c4b84c0f935cf4b63eb1",
+        "android_client_info": {
+          "package_name": "com.example.albarfin_ai"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBZX6gqjwv_6LS0nBHMdg-wiWCfx7kZv54"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

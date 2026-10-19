@@ -94,6 +94,7 @@ export default function AdminDashboardPage() {
   const [isLoadingAnnouncements, setIsLoadingAnnouncements] = useState(false);
   const [isSavingAnnouncement, setIsSavingAnnouncement] = useState(false);
   const [announcementError, setAnnouncementError] = useState<string | null>(null);
+  const [announcementSuccess, setAnnouncementSuccess] = useState<string | null>(null);
   const [announcementTitle, setAnnouncementTitle] = useState('');
   const [announcementMessage, setAnnouncementMessage] = useState('');
   const [announcementType, setAnnouncementType] = useState<AnnouncementType>('info');
@@ -192,10 +193,11 @@ export default function AdminDashboardPage() {
   async function handleCreateAnnouncement(e: React.FormEvent) {
     e.preventDefault();
     setAnnouncementError(null);
+    setAnnouncementSuccess(null);
     setIsSavingAnnouncement(true);
     try {
       const actionUrl = announcementActionUrl.trim();
-      const { error } = await supabase.from('app_announcements').insert({
+      const announcement = {
         title: announcementTitle.trim(),
         message: announcementMessage.trim(),
         type: announcementType,
@@ -205,8 +207,12 @@ export default function AdminDashboardPage() {
             (announcementType === 'update' ? 'Unduh Pembaruan' : 'Buka Tautan')
           : null,
         is_active: announcementIsActive,
-      });
+      };
+      const { error } = await supabase
+        .from('app_announcements')
+        .insert(announcement);
       if (error) throw error;
+
       setAnnouncementTitle('');
       setAnnouncementMessage('');
       setAnnouncementType('info');
@@ -214,6 +220,57 @@ export default function AdminDashboardPage() {
       setAnnouncementActionLabel('');
       setAnnouncementIsActive(true);
       await loadAnnouncements();
+
+      if (announcement.is_active) {
+        try {
+          const { data } = await supabase.auth.getSession();
+          if (!data.session) {
+            throw new Error('Sesi admin berakhir. Silakan masuk kembali.');
+          }
+
+          const response = await fetch('/api/admin/broadcast', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${data.session.access_token}`,
+            },
+            body: JSON.stringify({
+              title: announcement.title,
+              message: announcement.message,
+              type: announcement.type,
+              action_url: announcement.action_url,
+              action_label: announcement.action_label,
+            }),
+          });
+          const result = (await response.json().catch(() => null)) as
+            | { error?: unknown }
+            | null;
+          if (!response.ok) {
+            throw new Error(
+              typeof result?.error === 'string'
+                ? result.error
+                : 'Server gagal mengirim push notifikasi.',
+            );
+          }
+        } catch (error) {
+          const message =
+            error instanceof Error
+              ? error.message
+              : 'Terjadi kesalahan saat mengirim push notifikasi.';
+          setAnnouncementError(
+            `Pengumuman tersimpan, tetapi push notifikasi FCM gagal: ${message}`,
+          );
+          return;
+        }
+
+        setAnnouncementSuccess(
+          'Pengumuman dan push notifikasi FCM berhasil dipublikasikan.',
+        );
+      } else {
+        setAnnouncementSuccess(
+          'Pengumuman berhasil disimpan dalam status nonaktif.',
+        );
+      }
     } catch (err) {
       setAnnouncementError(
         err instanceof Error ? err.message : 'Gagal menyimpan pengumuman.'
@@ -1006,6 +1063,14 @@ export default function AdminDashboardPage() {
                   className="mb-5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300"
                 >
                   {announcementError}
+                </div>
+              )}
+              {announcementSuccess && (
+                <div
+                  role="status"
+                  className="mb-5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300"
+                >
+                  {announcementSuccess}
                 </div>
               )}
 

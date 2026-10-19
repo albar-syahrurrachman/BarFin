@@ -57,6 +57,7 @@ keystore_info.txt
 .env
 .env*.local
 *.env
+firebase-service-account.json
 
 # Web Admin / Node.js
 **/node_modules/

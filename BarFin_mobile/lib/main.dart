@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'helpers/app_notification.dart';
 import 'helpers/app_version_helper.dart';
 import 'screens/auth_gate.dart';
+import 'services/fcm_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,6 +19,8 @@ void main() async {
     url: 'https://ywmodspxtqpgdevdyzfm.supabase.co',
     publishableKey: 'sb_publishable_8A3k0zMp0z2XqFvkhGd2Zw_Jl_bcmXN',
   );
+
+  await FcmService.initialize();
 
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
