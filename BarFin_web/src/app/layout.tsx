@@ -16,6 +16,11 @@ export const metadata: Metadata = {
   title: "BarFin — Catatan Keuangan Cerdas",
   description:
     "Kelola keuangan lebih cerdas, rapi, dan tanpa ribet. Catat transaksi harian, gunakan multi-kategori, dan ekspor laporan dengan BarFin.",
+  icons: {
+    icon: "/app_icon.png",
+    shortcut: "/app_icon.png",
+    apple: "/app_icon.png",
+  },
 };
 
 export default function RootLayout({
