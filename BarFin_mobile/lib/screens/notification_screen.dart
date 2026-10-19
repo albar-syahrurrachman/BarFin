@@ -1,10 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../helpers/app_notification.dart';
+import '../helpers/notification_badge.dart';
 import '../helpers/responsive_helper.dart';
 import '../widgets/announcement_dialog.dart';
 
@@ -26,6 +28,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(NotificationBadge.markAsRead());
     _fetchNotifications();
   }
 
@@ -53,13 +56,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
         });
       }
 
-      // Tandai notifikasi terbaru telah dilihat
       if (list.isNotEmpty) {
-        final latestId = list.first['id']?.toString();
-        if (latestId != null && latestId.isNotEmpty) {
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.setString('last_seen_announcement_id', latestId);
-        }
+        await NotificationBadge.markAsRead(list.first['id']?.toString());
+      } else {
+        await NotificationBadge.markAsRead();
       }
     } catch (error) {
       if (mounted) {

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../helpers/app_notification.dart';
+import '../helpers/notification_badge.dart';
 import '../screens/notification_screen.dart';
 
 const _announcementChannelId = 'barfin_announcements';
@@ -36,12 +37,13 @@ class FcmService {
     );
     await _localNotifications.initialize(
       initializationSettings,
-      onDidReceiveNotificationResponse: (_) => _openNotificationScreen(),
+      onDidReceiveNotificationResponse: (_) =>
+          unawaited(_openNotificationScreen()),
     );
     final localLaunchDetails =
         await _localNotifications.getNotificationAppLaunchDetails();
     if (localLaunchDetails?.didNotificationLaunchApp ?? false) {
-      _openNotificationScreen();
+      unawaited(_openNotificationScreen());
     }
 
     final androidPlugin =
@@ -64,17 +66,18 @@ class FcmService {
     await FirebaseMessaging.instance.subscribeToTopic('all_users');
 
     FirebaseMessaging.onMessage.listen(_showForegroundNotification);
-    FirebaseMessaging.onMessageOpenedApp.listen(
-      (_) => _openNotificationScreen(),
-    );
+    FirebaseMessaging.onMessageOpenedApp.listen((_) {
+      unawaited(_openNotificationScreen());
+    });
 
     final initialMessage = await FirebaseMessaging.instance.getInitialMessage();
-    if (initialMessage != null) _openNotificationScreen();
+    if (initialMessage != null) unawaited(_openNotificationScreen());
   }
 
   static Future<void> _showForegroundNotification(
     RemoteMessage message,
   ) async {
+    NotificationBadge.markAsUnread();
     final dataTitle = message.data['title'];
     final dataBody = message.data['message'];
     final title =
@@ -103,8 +106,9 @@ class FcmService {
     );
   }
 
-  static void _openNotificationScreen() {
-    unawaited(_pushNotificationScreen());
+  static Future<void> _openNotificationScreen() async {
+    await NotificationBadge.markAsRead();
+    await _pushNotificationScreen();
   }
 
   static Future<void> _pushNotificationScreen() async {
@@ -113,7 +117,7 @@ class FcmService {
       await Future<void>.delayed(const Duration(milliseconds: 50));
       navigator = AppNotification.navigatorKey.currentState;
     }
-    navigator.push(
+    await navigator.push(
       MaterialPageRoute<void>(
         builder: (_) => const NotificationScreen(),
       ),

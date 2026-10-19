@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:albarfin_ai/constants/support_contact.dart';
@@ -10,6 +9,7 @@ import 'package:albarfin_ai/helpers/app_notification.dart';
 import 'package:albarfin_ai/helpers/auth_error_mapper.dart';
 import 'package:albarfin_ai/helpers/data_error_mapper.dart';
 import 'package:albarfin_ai/helpers/date_formatter.dart';
+import 'package:albarfin_ai/helpers/notification_badge.dart';
 import 'package:albarfin_ai/helpers/password_validator.dart';
 import 'package:albarfin_ai/helpers/responsive_helper.dart';
 import 'package:albarfin_ai/helpers/app_version_helper.dart';
@@ -66,7 +66,6 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _loadError;
   bool _isSigningOut = false;
   int _selectedTab = 0;
-  bool _hasUnreadAnnouncement = false;
 
   @override
   void initState() {
@@ -85,20 +84,15 @@ class _HomeScreenState extends State<HomeScreen> {
           .eq('is_active', true)
           .order('created_at', ascending: false);
       final announcements = List<Map<String, dynamic>>.from(response);
-      final preferences = await SharedPreferences.getInstance();
-      final lastSeenId = preferences.getString('last_seen_announcement_id');
       final latestAnnouncementId = announcements.isNotEmpty
           ? announcements.first['id']?.toString()
           : null;
+      await NotificationBadge.checkUnread(latestAnnouncementId);
       if (!mounted) return;
-      setState(() {
-        _hasUnreadAnnouncement =
-            latestAnnouncementId != null && latestAnnouncementId != lastSeenId;
-      });
 
       if (showLatest &&
           announcements.isNotEmpty &&
-          announcements.first['id']?.toString() != lastSeenId) {
+          NotificationBadge.hasUnread.value) {
         await _showAnnouncementDialog(announcements.first);
       }
     } catch (error) {
@@ -124,16 +118,8 @@ class _HomeScreenState extends State<HomeScreen> {
         onLaunchAction: _launchAnnouncementUrl,
       ),
     );
-    if (!mounted) return;
-    setState(() {
-      _hasUnreadAnnouncement = false;
-    });
     try {
-      final preferences = await SharedPreferences.getInstance();
-      await preferences.setString(
-        'last_seen_announcement_id',
-        announcementId,
-      );
+      await NotificationBadge.markAsRead(announcementId);
     } catch (error) {
       if (mounted) {
         AppNotification.showError(
@@ -170,9 +156,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _openNotificationScreen() async {
-    setState(() {
-      _hasUnreadAnnouncement = false;
-    });
+    await NotificationBadge.markAsRead();
+    if (!mounted) return;
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -1132,20 +1117,25 @@ class _HomeScreenState extends State<HomeScreen> {
                       Icons.notifications_outlined,
                       size: ResponsiveHelper.sp(context, 22),
                     ),
-                    if (_hasUnreadAnnouncement)
-                      Positioned(
-                        top: -3,
-                        right: -3,
-                        child: Container(
-                          width: 9,
-                          height: 9,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFEF4444),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: _royalBlue, width: 1.5),
+                    ValueListenableBuilder<bool>(
+                      valueListenable: NotificationBadge.hasUnread,
+                      builder: (context, hasUnread, _) {
+                        if (!hasUnread) return const SizedBox.shrink();
+                        return Positioned(
+                          top: -3,
+                          right: -3,
+                          child: Container(
+                            width: 9,
+                            height: 9,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEF4444),
+                              shape: BoxShape.circle,
+                              border: Border.all(color: _royalBlue, width: 1.5),
+                            ),
                           ),
-                        ),
-                      ),
+                        );
+                      },
+                    ),
                   ],
                 ),
               ),
