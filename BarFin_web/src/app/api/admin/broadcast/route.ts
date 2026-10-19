@@ -21,14 +21,35 @@ function getFirebaseApp() {
   if (existingApp) return existingApp;
 
   const credentialKey = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
-  const serviceAccount = credentialKey
-    ? (JSON.parse(credentialKey) as ServiceAccount)
-    : (JSON.parse(
+  let serviceAccount: ServiceAccount;
+
+  if (credentialKey && credentialKey.trim().length > 0) {
+    try {
+      serviceAccount = JSON.parse(credentialKey) as ServiceAccount;
+    } catch (e) {
+      throw new Error(
+        `Gagal parse FIREBASE_SERVICE_ACCOUNT_KEY dari environment variable: ${e instanceof Error ? e.message : 'Invalid JSON'}`,
+      );
+    }
+  } else {
+    try {
+      serviceAccount = JSON.parse(
         readFileSync(
           path.join(process.cwd(), 'firebase-service-account.json'),
           'utf8',
         ),
-      ) as ServiceAccount);
+      ) as ServiceAccount;
+    } catch {
+      throw new Error(
+        'FIREBASE_SERVICE_ACCOUNT_KEY tidak ditemukan di environment variable dan file lokal tidak tersedia.',
+      );
+    }
+  }
+
+  const rawAccount = serviceAccount as Record<string, string | undefined>;
+  if (rawAccount.private_key) {
+    rawAccount.private_key = rawAccount.private_key.replace(/\\n/g, '\n');
+  }
 
   return initializeApp(
     { credential: cert(serviceAccount) },
@@ -148,12 +169,10 @@ export async function POST(request: Request) {
 
     return Response.json({ success: true, messageId });
   } catch (error) {
-    console.error(
-      'FCM broadcast failed:',
-      error instanceof Error ? error.message : 'Unknown error',
-    );
+    const errorMsg = error instanceof Error ? error.message : 'Unknown error';
+    console.error('FCM broadcast failed:', errorMsg);
     return Response.json(
-      { error: 'Push gagal dikirim. Periksa konfigurasi Firebase server.' },
+      { error: `Push gagal dikirim: ${errorMsg}` },
       { status: 500 },
     );
   }
