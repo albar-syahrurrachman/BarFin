@@ -65,6 +65,47 @@ interface AnnouncementItem {
   created_at: string;
 }
 
+function mapAdminError(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  const normalizedMessage = message.toLowerCase();
+
+  if (
+    normalizedMessage.includes('failed to fetch') ||
+    normalizedMessage.includes('fetch failed') ||
+    normalizedMessage.includes('network') ||
+    normalizedMessage.includes('connection')
+  ) {
+    return 'Gagal terhubung ke server. Periksa koneksi internet Anda atau coba beberapa saat lagi.';
+  }
+
+  if (normalizedMessage.includes('invalid login credentials')) {
+    return 'Email atau kata sandi administrator salah. Silakan periksa kembali.';
+  }
+
+  if (normalizedMessage.includes('email not confirmed')) {
+    return 'Email administrator belum dikonfirmasi.';
+  }
+
+  if (
+    normalizedMessage.includes('too many requests') ||
+    normalizedMessage.includes('rate limit')
+  ) {
+    return 'Terlalu banyak percobaan masuk. Mohon tunggu beberapa saat sebelum mencoba lagi.';
+  }
+
+  if (
+    normalizedMessage.includes('bukan administrator') ||
+    normalizedMessage.includes('not an admin') ||
+    normalizedMessage.includes('not admin') ||
+    normalizedMessage.includes('access denied') ||
+    normalizedMessage.includes('permission denied')
+  ) {
+    return 'Akses ditolak. Akun ini tidak memiliki hak akses Administrator BarFin.';
+  }
+
+  return 'Terjadi kendala pada sistem. Silakan muat ulang halaman atau coba lagi.';
+}
+
 export default function AdminDashboardPage() {
   const [session, setSession] = useState<unknown | null>(null);
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
@@ -183,8 +224,7 @@ export default function AdminDashboardPage() {
       if (error) throw error;
       setAnnouncements((data ?? []) as AnnouncementItem[]);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Gagal memuat pengumuman.';
-      setAnnouncementError(message);
+      setAnnouncementError(mapAdminError(err));
     } finally {
       setIsLoadingAnnouncements(false);
     }
@@ -263,12 +303,8 @@ export default function AdminDashboardPage() {
             );
           }
         } catch (error) {
-          const message =
-            error instanceof Error
-              ? error.message
-              : 'Terjadi kesalahan saat mengirim push notifikasi.';
           setAnnouncementError(
-            `Pengumuman tersimpan, tetapi push notifikasi FCM gagal: ${message}`,
+            `Pengumuman tersimpan, tetapi push notifikasi FCM gagal. ${mapAdminError(error)}`,
           );
           return;
         }
@@ -282,9 +318,7 @@ export default function AdminDashboardPage() {
         );
       }
     } catch (err) {
-      setAnnouncementError(
-        err instanceof Error ? err.message : 'Gagal menyimpan pengumuman.'
-      );
+      setAnnouncementError(mapAdminError(err));
     } finally {
       setIsSavingAnnouncement(false);
     }
@@ -300,9 +334,7 @@ export default function AdminDashboardPage() {
       if (error) throw error;
       await loadAnnouncements();
     } catch (err) {
-      setAnnouncementError(
-        err instanceof Error ? err.message : 'Gagal memperbarui status pengumuman.'
-      );
+      setAnnouncementError(mapAdminError(err));
     }
   }
 
@@ -317,15 +349,18 @@ export default function AdminDashboardPage() {
       if (error) throw error;
       await loadAnnouncements();
     } catch (err) {
-      setAnnouncementError(
-        err instanceof Error ? err.message : 'Gagal menghapus pengumuman.'
-      );
+      setAnnouncementError(mapAdminError(err));
     }
   }
 
   // Handle Login
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
+    if (!email.trim() || !password) {
+      setLoginError('Harap masukkan email dan kata sandi administrator terlebih dahulu.');
+      return;
+    }
+
     setLoginError(null);
     setIsLoggingIn(true);
 
@@ -339,15 +374,16 @@ export default function AdminDashboardPage() {
 
       if (data.user?.email !== 'albars2020@gmail.com') {
         await supabase.auth.signOut();
-        setLoginError('Akses ditolak. Akun ini bukan Administrator BarFin.');
+        setLoginError(
+          'Akses ditolak. Akun ini tidak memiliki hak akses Administrator BarFin.',
+        );
         return;
       }
 
       setSession(data.session);
       setIsAdmin(true);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Gagal masuk akun admin';
-      setLoginError(msg);
+      setLoginError(mapAdminError(err));
     } finally {
       setIsLoggingIn(false);
     }
@@ -375,16 +411,32 @@ export default function AdminDashboardPage() {
       });
 
       if (error) throw error;
-      setQuickResult(data as { success: boolean; name?: string; message: string });
-      if (data?.success) {
+      const result = data as { success: boolean; name?: string; message: string };
+      if (result.success) {
+        const buyerName = result.name || quickEmail.trim();
+        setQuickResult({
+          ...result,
+          message: `Berhasil mengaktifkan status BarFin Premium seumur hidup untuk ${buyerName}!`,
+        });
         setQuickEmail('');
         loadDashboardData();
+      } else {
+        const message = result.message.toLowerCase();
+        setQuickResult({
+          ...result,
+          message:
+            message.includes('tidak ditemukan') ||
+            message.includes('belum terdaftar') ||
+            message.includes('not found') ||
+            message.includes('does not exist')
+              ? 'Pengguna dengan email tersebut belum terdaftar di BarFin. Periksa kembali alamat email yang dimasukkan.'
+              : mapAdminError(result.message),
+        });
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Terjadi kesalahan sistem';
       setQuickResult({
         success: false,
-        message: msg,
+        message: mapAdminError(err),
       });
     } finally {
       setIsActivatingQuick(false);
@@ -414,8 +466,8 @@ export default function AdminDashboardPage() {
       if (selectedUser && selectedUser.id === userId) {
         setSelectedUser((prev) => (prev ? { ...prev, is_premium: !currentPro } : null));
       }
-    } catch (err) {
-      alert('Gagal memperbarui status: ' + (err instanceof Error ? err.message : String(err)));
+    } catch {
+      alert('Gagal memperbarui status pengguna. Silakan coba lagi.');
     }
   }
 
@@ -433,8 +485,8 @@ export default function AdminDashboardPage() {
       if (selectedUser && selectedUser.id === userId) {
         setSelectedUser((prev) => (prev ? { ...prev, export_count: 0 } : null));
       }
-    } catch (err) {
-      alert('Gagal mereset kuota: ' + (err instanceof Error ? err.message : String(err)));
+    } catch {
+      alert('Gagal mereset kuota ekspor pengguna. Silakan coba lagi.');
     } finally {
       setIsResettingQuota(false);
     }
@@ -531,7 +583,10 @@ export default function AdminDashboardPage() {
                 type="email"
                 required
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (loginError) setLoginError(null);
+                }}
                 placeholder="nama@domain.com"
                 className="w-full px-4 py-3 bg-[#0B132B] border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#F59E0B] focus:ring-1 focus:ring-[#F59E0B]"
               />
@@ -546,7 +601,10 @@ export default function AdminDashboardPage() {
                   type={showPassword ? 'text' : 'password'}
                   required
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (loginError) setLoginError(null);
+                  }}
                   placeholder="Masukkan kata sandi..."
                   className="w-full pl-4 pr-11 py-3 bg-[#0B132B] border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#F59E0B] focus:ring-1 focus:ring-[#F59E0B]"
                 />
