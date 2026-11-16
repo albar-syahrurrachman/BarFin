@@ -48,6 +48,22 @@ const EMAIL_URL =
 const INSTAGRAM_URL =
   'https://www.instagram.com/with.abey?srtk=MWg5ZnEyM2l1NWI5dQ==';
 
+const softwareApplicationJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'BarFin',
+  operatingSystem: 'Android',
+  applicationCategory: 'FinanceApplication',
+  offers: {
+    '@type': 'Offer',
+    price: '0',
+    priceCurrency: 'IDR',
+  },
+  author: 'Albar Syahrurrachman',
+  url: 'https://barfin-admin.vercel.app',
+  downloadUrl: 'https://barfin-admin.vercel.app',
+};
+
 function WhatsAppIcon({ className = 'h-4 w-4' }: { className?: string }) {
   return (
     <svg
@@ -223,6 +239,10 @@ export default function LandingPage() {
 
   return (
     <main className="min-h-screen overflow-hidden bg-white text-slate-900">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareApplicationJsonLd) }}
+      />
       <header className="fixed inset-x-0 top-0 z-50 border-b border-blue-500/15 bg-[#071638]/90 backdrop-blur-xl transition-all duration-200">
         <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-5 sm:px-8">
           <a href="#" className="flex items-center gap-3" aria-label="BarFin beranda">

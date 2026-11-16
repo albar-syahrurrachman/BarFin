@@ -13,9 +13,57 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "BarFin — Catatan Keuangan Cerdas",
+  metadataBase: new URL("https://barfin-admin.vercel.app"),
+  title: {
+    default: "BarFin — Catatan Keuangan Cerdas & Pembukuan Finansial",
+    template: "%s | BarFin",
+  },
   description:
-    "Kelola keuangan lebih cerdas, rapi, dan tanpa ribet. Catat transaksi harian, gunakan multi-kategori, dan ekspor laporan dengan BarFin.",
+    "Kelola keuangan pribadi dan bisnis lebih cerdas, rapi, dan tanpa ribet dengan BarFin. Download BarFin APK resmi untuk Android, catat transaksi harian, split shopping multi-kategori, dan ekspor laporan Excel.",
+  keywords: [
+    "BarFin",
+    "barfin",
+    "barfinance",
+    "bar fin",
+    "aplikasi barfin",
+    "barfin apk",
+    "catatan keuangan barfin",
+    "aplikasi keuangan barfin",
+    "aplikasi pencatat pengeluaran",
+    "barfin android",
+    "albarfin",
+  ],
+  openGraph: {
+    type: "website",
+    locale: "id_ID",
+    url: "https://barfin-admin.vercel.app",
+    siteName: "BarFin",
+    title: "BarFin — Catatan Keuangan Cerdas & Pembukuan Finansial",
+    description:
+      "Kelola keuangan pribadi dan bisnis lebih cerdas, rapi, dan tanpa ribet dengan BarFin. Download BarFin APK resmi untuk Android, catat transaksi harian, split shopping multi-kategori, dan ekspor laporan Excel.",
+    images: [
+      {
+        url: "/app_icon.png",
+        alt: "Ikon aplikasi BarFin",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "BarFin — Catatan Keuangan Cerdas & Pembukuan Finansial",
+    description:
+      "Kelola keuangan pribadi dan bisnis lebih cerdas, rapi, dan tanpa ribet dengan BarFin. Download BarFin APK resmi untuk Android, catat transaksi harian, split shopping multi-kategori, dan ekspor laporan Excel.",
+    images: [
+      {
+        url: "/app_icon.png",
+        alt: "Ikon aplikasi BarFin",
+      },
+    ],
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
   icons: {
     icon: "/app_icon.png",
     shortcut: "/app_icon.png",
