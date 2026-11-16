@@ -64,6 +64,9 @@ export const metadata: Metadata = {
     index: true,
     follow: true,
   },
+  verification: {
+    google: "hyPG4VFLER9PFPMFrSkX4cNG_L8IFQyLdvFJtoIMdL8",
+  },
   icons: {
     icon: "/app_icon.png",
     shortcut: "/app_icon.png",
