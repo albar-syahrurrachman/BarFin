@@ -7,7 +7,7 @@ Personal expense tracking platform consisting of a Flutter mobile application an
   <img src="https://img.shields.io/badge/Next.js-16.4-000000?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js" />
   <img src="https://img.shields.io/badge/Supabase-PostgreSQL-3ECF8E?style=flat-square&logo=supabase&logoColor=white" alt="Supabase" />
   <img src="https://img.shields.io/badge/Firebase-FCM-FFCA28?style=flat-square&logo=firebase&logoColor=black" alt="Firebase" />
-  <img src="https://img.shields.io/badge/License-TODO-lightgrey?style=flat-square" alt="License" />
+  <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="License" />
 </p>
 
 ## Key Features
@@ -69,4 +69,4 @@ BarFin/
 
 ## License
 
-**TODO:** Add a `LICENSE` file (e.g., MIT or Proprietary).
+Licensed under the [MIT License](LICENSE).
