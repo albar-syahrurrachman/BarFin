@@ -40,7 +40,7 @@ const FALLBACK_VERSION = versionConfig.version;
 const FALLBACK_APK_URL =
   process.env.NEXT_PUBLIC_APK_DOWNLOAD_URL || DEFAULT_SUPABASE_APK_URL;
 const RELEASE_API_URL =
-  'https://api.github.com/repos/AlbarDoang/BarFin/releases/latest';
+  'https://api.github.com/repos/albar-syahrurrachman/BarFin/releases/latest';
 const WHATSAPP_URL =
   'https://wa.me/6281990608817?text=Halo%20BarFin%2C%20saya%20ingin%20bertanya%20seputar%20aplikasi%20atau%20kerjasama.';
 const EMAIL_URL =
