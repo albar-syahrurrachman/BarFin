@@ -57,7 +57,12 @@ keystore_info.txt
 .env
 .env*.local
 *.env
+!.env.example
+*.pem
+*.p12
+**/storage/*.key
 firebase-service-account.json
+.vscode/
 
 # Web Admin / Node.js
 **/node_modules/
